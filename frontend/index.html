@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CreatorKit — Local AI Creator Studio</title>
+  <link rel="icon" type="image/png" href="/static/logo-icon.png?v=3.0" />
+  <link rel="stylesheet" href="/static/styles.css?v=3.0" />
+</head>
+<body>
+  <!-- Soft ambient drifting aura behind bright white canvas -->
+  <div class="ambient-bg" aria-hidden="true">
+    <span class="aura aura-1"></span>
+    <span class="aura aura-2"></span>
+    <span class="aura aura-3"></span>
+  </div>
+
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="brand">
+        <img src="/static/logo-full.png?v=3.0" alt="CreatorKit" class="brand-logo-img" />
+      </div>
+
+      <nav class="nav" aria-label="Primary navigation">
+        <button class="nav-btn active" data-view="script-view">
+          <span class="nav-icon">&#10024;</span>
+          <span>Script Studio</span>
+        </button>
+        <button class="nav-btn" data-view="manhwa-view">
+          <span class="nav-icon">&#128214;</span>
+          <span>Manhwa Scripts</span>
+        </button>
+        <button class="nav-btn" data-view="video-view">
+          <span class="nav-icon">&#9654;</span>
+          <span>Video Analyzer</span>
+        </button>
+        <button class="nav-btn" data-view="library-view">
+          <span class="nav-icon">&#128193;</span>
+          <span>Library</span>
+        </button>
+        <button class="nav-btn" data-view="settings-view">
+          <span class="nav-icon">&#9881;</span>
+          <span>Local AI Setup</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button type="button" class="status-card" id="sidebar-status-card" title="Open Local AI Setup">
+          <div class="status-row">
+            <span class="status-dot offline" id="status-dot"></span>
+            <span class="status-label" id="status-label">Checking local AI...</span>
+          </div>
+          <div class="status-model" id="status-model">100% Local • Unlimited</div>
+        </button>
+        <div class="unlimited-pill">&#8734; Zero limits • Private &amp; Local</div>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main">
+      <!-- SCRIPT STUDIO VIEW -->
+      <section class="view active" id="script-view">
+        <header class="view-header stagger">
+          <div>
+            <div class="eyebrow">3-Agent Humanized Writer</div>
+            <h1>Script Studio</h1>
+            <p class="subtitle">Pick any niche, drop your idea, and watch your local agents write natural, high-retention scripts — no robotic fluff.</p>
+          </div>
+          <div class="header-badges">
+            <span class="badge badge-accent">Strategist &#8594; Writer &#8594; Humanizer</span>
+          </div>
+        </header>
+
+        <div class="split-grid">
+          <!-- Input Panel -->
+          <div class="panel stagger">
+            <div class="panel-title">
+              <span class="title-dot"></span>
+              Script Brief
+            </div>
+
+            <div class="field">
+              <label for="script-niche">Niche</label>
+              <input id="script-niche" type="text" placeholder="e.g. Tech Reviews, Personal Finance, Calisthenics..." />
+              <div class="chip-row" id="niche-chips">
+                <button type="button" class="chip" data-niche="Tech & AI">Tech &amp; AI</button>
+                <button type="button" class="chip" data-niche="Personal Finance">Finance</button>
+                <button type="button" class="chip" data-niche="Fitness & Health">Fitness</button>
+                <button type="button" class="chip" data-niche="Gaming">Gaming</button>
+                <button type="button" class="chip" data-niche="Storytelling & Documentary">Storytelling</button>
+                <button type="button" class="chip" data-niche="Food & Cooking">Cooking</button>
+                <button type="button" class="chip" data-niche="Self-Improvement">Self-Growth</button>
+                <button type="button" class="chip" data-niche="Comedy & Skits">Comedy</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="script-topic">Topic / Video Idea</label>
+              <textarea id="script-topic" rows="3" placeholder="What's the video about? Messy thoughts are totally fine..."></textarea>
+            </div>
+
+            <div class="row-2">
+              <div class="field">
+                <label for="script-platform">Platform</label>
+                <select id="script-platform">
+                  <option value="YouTube Long-Form">YouTube Long-Form</option>
+                  <option value="YouTube Shorts">YouTube Shorts</option>
+                  <option value="Instagram Reels">Instagram Reels</option>
+                  <option value="TikTok">TikTok</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="script-duration">Target Duration</label>
+                <select id="script-duration">
+                  <option value="30 seconds">30 seconds</option>
+                  <option value="60 seconds" selected>60 seconds</option>
+                  <option value="90 seconds">90 seconds</option>
+                  <option value="3 minutes">3 minutes</option>
+                  <option value="6 minutes">6 minutes</option>
+                  <option value="10 minutes">10 minutes</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="row-2">
+              <div class="field">
+                <label for="script-tone">Voice / Tone</label>
+                <select id="script-tone">
+                  <option value="Conversational & Punchy">Conversational &amp; Punchy</option>
+                  <option value="Raw & Honest (Friend-to-Friend)">Raw &amp; Honest</option>
+                  <option value="Calm & Cinematic Storyteller">Calm Storyteller</option>
+                  <option value="High-Energy & Fast-Paced">High-Energy</option>
+                  <option value="Witty & Slightly Sarcastic">Witty &amp; Sarcastic</option>
+                  <option value="Sharp Educational / No-BS">Sharp Educational</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="script-audience">Target Audience</label>
+                <input id="script-audience" type="text" placeholder="e.g. Beginners, students, creators" value="Curious everyday viewers" />
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="script-points">Key Points / Facts <span class="opt">(optional)</span></label>
+              <textarea id="script-points" rows="2" placeholder="Bullets, stats, personal stories, or hot takes to include..."></textarea>
+            </div>
+
+            <div class="field">
+              <label for="script-cta">CTA Goal</label>
+              <input id="script-cta" type="text" value="Follow / Subscribe for more" placeholder="e.g. Save this for later, comment your take..." />
+            </div>
+
+            <label class="toggle-row switch-row">
+              <input type="checkbox" id="script-multi-agent" checked />
+              <span class="switch-track"><span class="switch-thumb"></span></span>
+              <span>Run full 3-agent Humanizer pipeline <span class="rec-tag">Best</span></span>
+            </label>
+
+            <button id="btn-generate-script" class="btn btn-primary btn-full">
+              <span>&#10024; Generate Humanized Script</span>
+            </button>
+
+            <div class="progress-box hidden" id="script-progress">
+              <div class="progress-top">
+                <div class="spinner"></div>
+                <div>
+                  <div class="progress-title" id="script-progress-title">Running local AI agents...</div>
+                  <div class="progress-sub" id="script-progress-sub">Strategist &#8594; Writer &#8594; Humanizer</div>
+                </div>
+              </div>
+              <div class="shimmer-bar"></div>
+              <div class="step-pills" id="script-step-pills">
+                <span class="step-pill active" data-step="0">1. Hooks</span>
+                <span class="step-pill" data-step="1">2. Draft</span>
+                <span class="step-pill" data-step="2">3. Humanize</span>
+              </div>
+            </div>
+
+            <div class="error-banner hidden" id="script-error"></div>
+          </div>
+
+          <!-- Output Panel -->
+          <div class="panel output-panel stagger">
+            <div class="output-header">
+              <div class="panel-title">
+                <span class="title-dot teal"></span>
+                Script Output
+              </div>
+              <div class="output-actions" id="script-actions" style="display:none;">
+                <button class="btn btn-ghost btn-sm" id="btn-copy-script">&#128203; Copy</button>
+                <button class="btn btn-ghost btn-sm" id="btn-export-script">&#8595; Export .md</button>
+              </div>
+            </div>
+
+            <div class="empty-state" id="script-empty">
+              <div class="empty-illustration">
+                <div class="pulse-ring"></div>
+                <div class="empty-icon">&#10024;</div>
+              </div>
+              <h3>Your next viral script starts here</h3>
+              <p>Pick a niche, share your idea, and your local agents will craft scroll-stopping hooks, smooth pacing, B-roll cues, and a human-sounding final script.</p>
+            </div>
+
+            <div id="script-result" class="hidden">
+              <div class="metric-strip" id="script-metrics"></div>
+
+              <div class="tabs" data-tab-group="script">
+                <button class="tab active" data-tab="script-tab-final">Final Script</button>
+                <button class="tab" data-tab="script-tab-hooks">Hooks &amp; Angle</button>
+                <button class="tab" data-tab="script-tab-broll">B-Roll &amp; Titles</button>
+                <button class="tab" data-tab="script-tab-notes">Editor Notes</button>
+              </div>
+
+              <div class="tab-panel active" id="script-tab-final">
+                <pre class="script-body" id="script-final-text"></pre>
+              </div>
+
+              <div class="tab-panel" id="script-tab-hooks">
+                <div class="subcard">
+                  <div class="subcard-label">Core Angle</div>
+                  <p id="script-core-angle"></p>
+                </div>
+                <div class="subcard">
+                  <div class="subcard-label">Open Loop</div>
+                  <p id="script-open-loop"></p>
+                </div>
+                <div id="script-hooks-list" class="stack"></div>
+              </div>
+
+              <div class="tab-panel" id="script-tab-broll">
+                <div class="subcard">
+                  <div class="subcard-label">Title Ideas</div>
+                  <div id="script-titles-list" class="stack-sm"></div>
+                </div>
+                <div class="subcard">
+                  <div class="subcard-label">B-Roll / Visual Shotlist</div>
+                  <ul id="script-broll-list" class="clean-list"></ul>
+                </div>
+              </div>
+
+              <div class="tab-panel" id="script-tab-notes">
+                <div class="subcard">
+                  <div class="subcard-label">Humanizer Improvements</div>
+                  <ul id="script-notes-list" class="clean-list"></ul>
+                </div>
+                <div class="subcard">
+                  <div class="subcard-label">Agent Pipeline Log</div>
+                  <div id="script-agent-log" class="agent-log"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- MANHWA PANEL SCRIPTING VIEW -->
+      <section class="view" id="manhwa-view">
+        <header class="view-header stagger">
+          <div>
+            <div class="eyebrow coral-text">Hook-First Panel Edit Engine</div>
+            <h1>Manhwa Scripts</h1>
+            <p class="subtitle">Just drop a manhwa name. Your local agents pick the deadliest hook and write a beat-by-beat panel edit script with VO lines, motion cues &amp; SFX.</p>
+          </div>
+          <div class="header-badges">
+            <span class="badge badge-coral">&#128293; Hook &#8594; Panel Beats &#8594; Loop</span>
+          </div>
+        </header>
+
+        <div class="split-grid">
+          <!-- Input -->
+          <div class="panel stagger">
+            <div class="panel-title">
+              <span class="title-dot coral"></span>
+              Enter Manhwa Name
+            </div>
+
+            <div class="field">
+              <label for="manhwa-name">Manhwa Title</label>
+              <input id="manhwa-name" type="text" placeholder="e.g. Solo Leveling, Omniscient Reader, Lookism..." />
+              <div class="chip-row" id="manhwa-chips">
+                <button type="button" class="chip" data-manhwa="Solo Leveling">Solo Leveling</button>
+                <button type="button" class="chip" data-manhwa="Omniscient Reader's Viewpoint">Omniscient Reader</button>
+                <button type="button" class="chip" data-manhwa="Lookism">Lookism</button>
+                <button type="button" class="chip" data-manhwa="Eleceed">Eleceed</button>
+                <button type="button" class="chip" data-manhwa="Nano Machine">Nano Machine</button>
+                <button type="button" class="chip" data-manhwa="The Beginning After the End">TBATE</button>
+                <button type="button" class="chip" data-manhwa="Return of the Mount Hua Sect">Mount Hua Sect</button>
+                <button type="button" class="chip" data-manhwa="Tower of God">Tower of God</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="manhwa-arc">Focus / Moment <span class="opt">(optional — leave blank for best hook)</span></label>
+              <input id="manhwa-arc" type="text" placeholder="e.g. awakening, betrayal, cold revenge, MC aura moment..." />
+            </div>
+
+            <div class="field">
+              <label for="manhwa-style">Narration Type</label>
+              <div class="narration-grid" id="manhwa-narration-grid">
+                <button type="button" class="narration-card active" data-style="Our Boy Recap Narrator (Signature Style)">
+                  <span class="nc-title">&#128293; &quot;Our Boy&quot; Recap</span>
+                  <span class="nc-sub">Your fast signature style</span>
+                </button>
+                <button type="button" class="narration-card" data-style="Mystery &amp; Twist Narrator">
+                  <span class="nc-title">&#128373; Mystery &amp; Twist</span>
+                  <span class="nc-sub">Clues &#8594; big reveal</span>
+                </button>
+                <button type="button" class="narration-card" data-style="Cold Aura / Badass Narrator">
+                  <span class="nc-title">&#10052; Cold Aura / Badass</span>
+                  <span class="nc-sub">Calm OP domination</span>
+                </button>
+                <button type="button" class="narration-card" data-style="Emotional / Heart-Wrenching">
+                  <span class="nc-title">&#128148; Emotional Story</span>
+                  <span class="nc-sub">Betrayal &amp; goosebumps</span>
+                </button>
+                <button type="button" class="narration-card" data-style="Funny / Unhinged Comedy">
+                  <span class="nc-title">&#128514; Funny / Comedy</span>
+                  <span class="nc-sub">Witty unhinged roast</span>
+                </button>
+                <button type="button" class="narration-card" data-style="Fast Lore &amp; Power Breakdown">
+                  <span class="nc-title">&#9889; Lore &amp; Power</span>
+                  <span class="nc-sub">System &amp; rule breakdown</span>
+                </button>
+                <button type="button" class="narration-card" data-style="First-Person POV (I Am the MC)">
+                  <span class="nc-title">&#128100; 1st Person (&quot;I…&quot;)</span>
+                  <span class="nc-sub">Narrated as the MC</span>
+                </button>
+                <button type="button" class="narration-card" data-style="Second-Person POV (Imagine You)">
+                  <span class="nc-title">&#127919; 2nd Person (&quot;You…&quot;)</span>
+                  <span class="nc-sub">Viewer inside the story</span>
+                </button>
+                <button type="button" class="narration-card" data-style="Third-Person POV (He / She Storyteller)">
+                  <span class="nc-title">&#128218; 3rd Person (&quot;He / She…&quot;)</span>
+                  <span class="nc-sub">Classic clean storyteller</span>
+                </button>
+              </div>
+              <input type="hidden" id="manhwa-style" value="Our Boy Recap Narrator (Signature Style)" />
+            </div>
+
+            <div class="row-2">
+              <div class="field">
+                <label for="manhwa-duration">Duration</label>
+                <select id="manhwa-duration">
+                  <option value="20–30 seconds">20–30 sec</option>
+                  <option value="30–45 seconds">30–45 sec</option>
+                  <option value="45–60 seconds" selected>45–60 sec</option>
+                  <option value="60–90 seconds">60–90 sec</option>
+                  <option value="2–3 minutes">2–3 min</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="manhwa-lang">Language</label>
+                <select id="manhwa-lang">
+                  <option value="English" selected>English</option>
+                  <option value="Hinglish (Hindi in English letters)">Hinglish</option>
+                  <option value="Simple Easy English">Simple English</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="manhwa-platform">Platform</label>
+              <select id="manhwa-platform">
+                <option value="YouTube Shorts / Reels (Panel Edit)" selected>YT Shorts / IG Reels</option>
+                <option value="TikTok Panel Edit">TikTok Edit</option>
+                <option value="YouTube Long-Form Recap">YT Long Recap</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="manhwa-sample">Match My Narration Style <span class="opt">(optional — paste a short sample of yours)</span></label>
+              <textarea id="manhwa-sample" rows="2" placeholder="Paste 2–4 lines from one of your scripts so the AI writes in your exact voice &amp; rhythm..."></textarea>
+            </div>
+
+            <label class="toggle-row switch-row" style="margin-bottom:10px;">
+              <input type="checkbox" id="manhwa-multi-agent" checked />
+              <span class="switch-track"><span class="switch-thumb"></span></span>
+              <span>Humanizer &amp; loop-punch polish <span class="rec-tag">Best</span></span>
+            </label>
+
+            <label class="toggle-row switch-row">
+              <input type="checkbox" id="manhwa-variants" checked />
+              <span class="switch-track"><span class="switch-thumb"></span></span>
+              <span>Generate 3 full VO script variants (different hooks)</span>
+            </label>
+
+            <button id="btn-generate-manhwa" class="btn btn-primary btn-full">
+              <span>&#128293; Write Manhwa Script on Best Hook</span>
+            </button>
+
+            <div class="progress-box hidden" id="manhwa-progress">
+              <div class="progress-top">
+                <div class="spinner"></div>
+                <div>
+                  <div class="progress-title">Crafting your manhwa panel script...</div>
+                  <div class="progress-sub">Picking best hook &#8594; Syncing panels &#8594; Polishing loop</div>
+                </div>
+              </div>
+              <div class="shimmer-bar"></div>
+              <div class="step-pills" id="manhwa-step-pills">
+                <span class="step-pill active" data-step="0">1. Best Hook</span>
+                <span class="step-pill" data-step="1">2. Panel Beats</span>
+                <span class="step-pill" data-step="2">3. Loop Polish</span>
+              </div>
+            </div>
+
+            <div class="error-banner hidden" id="manhwa-error"></div>
+          </div>
+
+          <!-- Output -->
+          <div class="panel output-panel stagger">
+            <div class="output-header">
+              <div class="panel-title">
+                <span class="title-dot teal"></span>
+                Panel Edit Script
+              </div>
+              <div class="output-actions" id="manhwa-actions" style="display:none;">
+                <button class="btn btn-ghost btn-sm" id="btn-copy-manhwa-vo">&#128203; Copy VO Only</button>
+                <button class="btn btn-ghost btn-sm" id="btn-export-manhwa">&#8595; Export .md</button>
+              </div>
+            </div>
+
+            <div class="empty-state" id="manhwa-empty">
+              <div class="empty-illustration">
+                <div class="pulse-ring coral-ring"></div>
+                <div class="empty-icon">&#128214;</div>
+              </div>
+              <h3>Drop a manhwa name to ignite your edit</h3>
+              <p>You'll get 3 viral hooks, beat-by-beat voiceover lines synced with panel zoom/flash cues, SFX drop hints, a clean VO teleprompter, titles, and an IG caption.</p>
+            </div>
+
+            <div id="manhwa-result" class="hidden">
+              <div class="metric-strip" id="manhwa-metrics"></div>
+
+              <div class="tabs" data-tab-group="manhwa">
+                <button class="tab active" data-tab="mw-tab-vo">Full VO &amp; Variants</button>
+                <button class="tab" data-tab="mw-tab-beats">Panel Beats</button>
+                <button class="tab" data-tab="mw-tab-hooks">3 Hooks</button>
+                <button class="tab" data-tab="mw-tab-seo">Titles &amp; IG</button>
+              </div>
+
+              <div class="tab-panel active" id="mw-tab-vo">
+                <div class="vo-toolbar">
+                  <div class="variant-pills" id="manhwa-variant-pills"></div>
+                  <div class="vo-toolbar-actions">
+                    <span class="vo-meta-pill" id="manhwa-vo-meta">0 words • 0s</span>
+                    <button class="btn btn-primary btn-sm" id="btn-copy-active-variant">&#128203; Copy This VO</button>
+                    <button class="btn btn-ghost btn-sm" id="btn-copy-all-variants">Copy All</button>
+                  </div>
+                </div>
+                <div class="variant-info hidden" id="manhwa-variant-info"></div>
+                <pre class="script-body vo-clean-box" id="manhwa-clean-vo"></pre>
+              </div>
+
+              <div class="tab-panel" id="mw-tab-beats">
+                <div class="stack" id="manhwa-beats-list"></div>
+                <div class="subcard ready-box hidden" id="manhwa-loop-box" style="margin-top:12px;">
+                  <div class="subcard-label">Seamless Loop Ending Line</div>
+                  <p id="manhwa-loop-text" style="font-weight:700;"></p>
+                </div>
+              </div>
+
+              <div class="tab-panel" id="mw-tab-hooks">
+                <div class="subcard">
+                  <div class="subcard-label">Premise &amp; Viral Angle</div>
+                  <p id="manhwa-premise"></p>
+                  <p class="muted" style="margin-top:6px;"><strong>Angle:</strong> <span id="manhwa-angle"></span></p>
+                </div>
+                <div class="stack" id="manhwa-hooks-list"></div>
+              </div>
+
+              <div class="tab-panel" id="mw-tab-seo">
+                <div class="subcard">
+                  <div class="subcard-label">Viral Title Options</div>
+                  <div class="stack-sm" id="manhwa-titles-list"></div>
+                </div>
+                <div class="subcard">
+                  <div class="subcard-head">
+                    <span class="subcard-label">Humanized Instagram Caption</span>
+                    <button class="btn btn-ghost btn-xs" id="btn-copy-manhwa-ig">Copy + Hashtags</button>
+                  </div>
+                  <div class="pre-wrap" id="manhwa-ig-caption"></div>
+                  <div class="tag-cloud" id="manhwa-hashtags" style="margin-top:10px;"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIDEO ANALYZER VIEW -->
+      <section class="view" id="video-view">
+        <header class="view-header stagger">
+          <div>
+            <div class="eyebrow teal-text">Whisper + OpenCV + Local SEO Agents</div>
+            <h1>Video Analyzer &amp; SEO</h1>
+            <p class="subtitle">Drop a video to transcribe it offline, measure pacing &amp; cuts, audit retention, and generate YouTube SEO + humanized Instagram captions.</p>
+          </div>
+          <div class="header-badges">
+            <span class="badge badge-teal">&#9889; 100% On-Device Analysis</span>
+          </div>
+        </header>
+
+        <div class="panel upload-panel stagger">
+          <div class="dropzone" id="video-dropzone">
+            <input type="file" id="video-file-input" accept="video/*" hidden />
+            <div class="drop-icon-wrap">
+              <div class="drop-icon">&#127916;</div>
+            </div>
+            <div class="drop-title" id="drop-title">Drop your video here or click to browse</div>
+            <div class="drop-sub" id="drop-sub">MP4, MOV, MKV, WEBM, AVI — processed privately on your PC</div>
+          </div>
+
+          <div class="upload-options">
+            <div class="field">
+              <label for="video-whisper">Whisper Model</label>
+              <select id="video-whisper">
+                <option value="tiny">tiny (fastest)</option>
+                <option value="base" selected>base (balanced)</option>
+                <option value="small">small (more accurate)</option>
+                <option value="medium">medium (best quality)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="video-niche">Niche Hint <span class="opt">(optional)</span></label>
+              <input id="video-niche" type="text" placeholder="e.g. Coding, Fitness, Tech..." />
+            </div>
+            <div class="field">
+              <label for="video-tone">Caption / SEO Tone</label>
+              <input id="video-tone" type="text" value="Human, punchy & high-retention" />
+            </div>
+          </div>
+
+          <div class="upload-bottom">
+            <div class="toggles-inline">
+              <label class="toggle-row switch-row">
+                <input type="checkbox" id="video-use-vision" />
+                <span class="switch-track"><span class="switch-thumb"></span></span>
+                <span>Inspect keyframes with local Vision model (if installed)</span>
+              </label>
+              <label class="toggle-row switch-row">
+                <input type="checkbox" id="video-skip-ai" />
+                <span class="switch-track"><span class="switch-thumb"></span></span>
+                <span>Transcribe &amp; pacing metrics only (skip LLM SEO)</span>
+              </label>
+            </div>
+            <button id="btn-analyze-video" class="btn btn-primary" disabled>
+              <span>&#128640; Analyze Video &amp; Generate SEO</span>
+            </button>
+          </div>
+
+          <div class="progress-box hidden" id="video-progress">
+            <div class="progress-top">
+              <div class="spinner"></div>
+              <div>
+                <div class="progress-title" id="video-progress-title">Analyzing video locally...</div>
+                <div class="progress-sub" id="video-progress-sub">Metadata &#8594; Whisper &#8594; Scene Cuts &#8594; YT SEO &#8594; IG Captions</div>
+              </div>
+            </div>
+            <div class="shimmer-bar"></div>
+            <div class="step-pills" id="video-step-pills">
+              <span class="step-pill active" data-step="0">Audio</span>
+              <span class="step-pill" data-step="1">Visuals</span>
+              <span class="step-pill" data-step="2">Retention</span>
+              <span class="step-pill" data-step="3">SEO &amp; Captions</span>
+            </div>
+          </div>
+
+          <div class="error-banner hidden" id="video-error"></div>
+        </div>
+
+        <!-- Video Results -->
+        <div id="video-results" class="hidden">
+          <div class="warn-banner hidden" id="video-ai-warning"></div>
+
+          <div class="metric-grid" id="video-metrics-grid"></div>
+
+          <div class="panel">
+            <div class="tabs" data-tab-group="video">
+              <button class="tab active" data-tab="vid-tab-yt">YouTube SEO</button>
+              <button class="tab" data-tab="vid-tab-ig">Instagram Captions</button>
+              <button class="tab" data-tab="vid-tab-retention">Retention Audit</button>
+              <button class="tab" data-tab="vid-tab-frames">Keyframes</button>
+              <button class="tab" data-tab="vid-tab-transcript">Transcript</button>
+            </div>
+
+            <div class="tab-panel active" id="vid-tab-yt">
+              <div id="yt-seo-content"></div>
+            </div>
+
+            <div class="tab-panel" id="vid-tab-ig">
+              <div id="ig-seo-content"></div>
+            </div>
+
+            <div class="tab-panel" id="vid-tab-retention">
+              <div id="retention-audit-content"></div>
+            </div>
+
+            <div class="tab-panel" id="vid-tab-frames">
+              <div id="vision-summary-box" class="subcard hidden"></div>
+              <div class="keyframe-grid" id="keyframe-grid"></div>
+            </div>
+
+            <div class="tab-panel" id="vid-tab-transcript">
+              <div class="transcript-toolbar">
+                <input id="transcript-search" type="text" placeholder="Search transcript..." />
+                <button class="btn btn-ghost btn-sm" id="btn-copy-transcript">&#128203; Copy All</button>
+              </div>
+              <div class="transcript-list" id="transcript-list"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- LIBRARY VIEW -->
+      <section class="view" id="library-view">
+        <header class="view-header stagger">
+          <div>
+            <div class="eyebrow">Saved on This PC</div>
+            <h1>Local Library</h1>
+            <p class="subtitle">All your scripts, video analyses, SEO packs, and captions live cleanly in <code>data/projects/</code>.</p>
+          </div>
+          <div class="header-badges">
+            <button class="btn btn-ghost btn-sm" id="btn-refresh-library">&#8635; Refresh</button>
+          </div>
+        </header>
+
+        <div class="panel stagger">
+          <div class="library-filters">
+            <button class="chip active" data-filter="all">All</button>
+            <button class="chip" data-filter="script">Scripts</button>
+            <button class="chip" data-filter="manhwa_script">Manhwa</button>
+            <button class="chip" data-filter="video_analysis">Video Analyses</button>
+          </div>
+          <div id="library-list" class="library-grid"></div>
+        </div>
+      </section>
+
+      <!-- SETTINGS / LOCAL AI SETUP VIEW -->
+      <section class="view" id="settings-view">
+        <header class="view-header stagger">
+          <div>
+            <div class="eyebrow">Unlimited Local Engine</div>
+            <h1>Local AI Setup</h1>
+            <p class="subtitle">Connect Ollama, LM Studio, or any OpenAI-compatible local server — zero API keys, zero monthly limits.</p>
+          </div>
+        </header>
+
+        <div class="split-grid">
+          <div class="panel stagger">
+            <div class="panel-title">
+              <span class="title-dot"></span>
+              Connection Settings
+            </div>
+
+            <div class="field">
+              <label for="set-provider">Local AI Provider</label>
+              <select id="set-provider">
+                <option value="ollama">Ollama (Recommended)</option>
+                <option value="openai_compatible">LM Studio / OpenAI-Compatible Local Server</option>
+              </select>
+            </div>
+
+            <div class="field" id="group-ollama-url">
+              <label for="set-ollama-url">Ollama Base URL</label>
+              <input id="set-ollama-url" type="text" placeholder="http://localhost:11434" />
+            </div>
+
+            <div class="field hidden" id="group-openai-url">
+              <label for="set-openai-url">OpenAI-Compatible Base URL</label>
+              <input id="set-openai-url" type="text" placeholder="http://localhost:1234/v1" />
+            </div>
+
+            <div class="row-2">
+              <div class="field">
+                <label for="set-model">Text Agent Model</label>
+                <select id="set-model">
+                  <option value="">Auto-detect installed model</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="set-vision-model">Vision Model <span class="opt">(optional)</span></label>
+                <select id="set-vision-model">
+                  <option value="">Auto-detect vision model</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="row-2">
+              <div class="field">
+                <label for="set-whisper">Default Whisper Model</label>
+                <select id="set-whisper">
+                  <option value="tiny">tiny</option>
+                  <option value="base">base</option>
+                  <option value="small">small</option>
+                  <option value="medium">medium</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="set-temp">Creativity (Temp): <strong id="temp-val">0.78</strong></label>
+                <input id="set-temp" type="range" min="0.2" max="1.2" step="0.02" value="0.78" />
+              </div>
+            </div>
+
+            <div class="btn-row">
+              <button class="btn btn-primary" id="btn-save-settings">Save &amp; Test Connection</button>
+              <button class="btn btn-ghost" id="btn-refresh-status">&#8635; Refresh Models</button>
+            </div>
+
+            <div class="subcard" id="settings-status-detail" style="margin-top:16px;"></div>
+          </div>
+
+          <div class="panel stagger">
+            <div class="panel-title">
+              <span class="title-dot teal"></span>
+              Quick Setup (16 GB RAM PC)
+            </div>
+            <p class="muted" style="margin-bottom:14px;">Run these in PowerShell once to unlock unlimited local AI agents:</p>
+
+            <div class="code-step">
+              <div class="step-head">
+                <span>1. Install Ollama</span>
+                <button class="btn btn-ghost btn-xs copy-cmd" data-cmd="winget install Ollama.Ollama">Copy</button>
+              </div>
+              <code>winget install Ollama.Ollama</code>
+            </div>
+
+            <div class="code-step">
+              <div class="step-head">
+                <span>2. Pull a sharp script &amp; SEO model (recommended)</span>
+                <button class="btn btn-ghost btn-xs copy-cmd" data-cmd="ollama pull qwen2.5:7b">Copy</button>
+              </div>
+              <code>ollama pull qwen2.5:7b</code>
+            </div>
+
+            <div class="code-step">
+              <div class="step-head">
+                <span>Alternative lighter model (faster on CPU)</span>
+                <button class="btn btn-ghost btn-xs copy-cmd" data-cmd="ollama pull llama3.2:3b">Copy</button>
+              </div>
+              <code>ollama pull llama3.2:3b</code>
+            </div>
+
+            <div class="code-step">
+              <div class="step-head">
+                <span>3. Optional: Vision model for keyframe inspection</span>
+                <button class="btn btn-ghost btn-xs copy-cmd" data-cmd="ollama pull llava:7b">Copy</button>
+              </div>
+              <code>ollama pull llava:7b</code>
+            </div>
+
+            <div class="subcard ready-box" style="margin-top:16px;">
+              <div class="subcard-label">Already Ready on Your PC</div>
+              <p class="muted">
+                &#10003; <strong>FFmpeg &amp; FFprobe</strong> for metadata &amp; audio extraction<br />
+                &#10003; <strong>OpenCV</strong> for scene-cut detection &amp; keyframes<br />
+                &#10003; <strong>faster-whisper</strong> for unlimited offline transcription
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite">
+    <span class="toast-check">&#10003;</span>
+    <span id="toast-text">Copied!</span>
+  </div>
+
+  <script src="/static/app.js?v=3.0"></script>
+</body>
+</html>
