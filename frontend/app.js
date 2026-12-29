@@ -2,10 +2,12 @@
   const state = {
     currentScriptRecord: null,
     currentManhwaRecord: null,
+    currentWebNovelRecord: null,
     currentVideoRecord: null,
     selectedVideoFile: null,
     libraryFilter: "all",
     status: null,
+    wnAbort: null,
   };
 
   // Helpers
@@ -525,16 +527,42 @@
       )
       .join("");
 
-    // Titles & IG
-    $("manhwa-titles-list").innerHTML = (d.titles || [])
-      .map(
-        (t) => `
+    // YT SEO & IG
+    const ytSeo = d.youtube_seo || {};
+    const ytTitles = Array.isArray(ytSeo.titles) && ytSeo.titles.length
+      ? ytSeo.titles
+      : (d.titles || []).map((t) => ({ style: "Viral", title: t }));
+
+    $("manhwa-titles-list").innerHTML = ytTitles
+      .map((t) => {
+        const titleStr = typeof t === "string" ? t : (t.title || "");
+        const styleTag = typeof t === "string" ? "Title" : (t.style || "Title");
+        return `
       <div class="copy-row">
-        <span class="copy-text">${esc(t)}</span>
-        <button class="btn btn-ghost btn-xs" onclick="window.__copyStr(${JSON.stringify(t).replace(/"/g, "&quot;")})">Copy</button>
-      </div>`
-      )
+        <div><span class="style-tag">${esc(styleTag)}</span><span class="copy-text">${esc(titleStr)}</span></div>
+        <button class="btn btn-ghost btn-xs" onclick="window.__copyStr(${JSON.stringify(titleStr).replace(/"/g, "&quot;")})">Copy</button>
+      </div>`;
+      })
       .join("");
+
+    const seoBox = $("manhwa-yt-seo-box");
+    const ytDesc = ytSeo.description || "";
+    const ytTags = Array.isArray(ytSeo.tags) ? ytSeo.tags : [];
+    const ytTagsStr = ytTags.join(", ");
+    const ytHash = Array.isArray(ytSeo.hashtags) ? ytSeo.hashtags.join(" ") : "";
+    const fullDesc = `${ytDesc}${ytHash ? `\n\n${ytHash}` : ""}`.trim();
+
+    if (ytDesc || ytTags.length || ytSeo.pinned_comment || ytSeo.thumbnail_hook) {
+      seoBox.innerHTML = `
+        ${ytSeo.thumbnail_hook ? `<div class="subcard ready-box"><div class="subcard-head"><span class="subcard-label">Cover / Thumbnail Hook Text</span><button class="btn btn-ghost btn-xs" onclick="window.__copyStr(${JSON.stringify(ytSeo.thumbnail_hook).replace(/"/g, "&quot;")})">Copy</button></div><p style="font-size:17px; font-weight:800;">"${esc(ytSeo.thumbnail_hook)}"</p></div>` : ""}
+        ${fullDesc ? `<div class="subcard"><div class="subcard-head"><span class="subcard-label">YouTube SEO Description</span><button class="btn btn-ghost btn-xs" onclick="window.__copyStr(${JSON.stringify(fullDesc).replace(/"/g, "&quot;")})">Copy Description</button></div><div class="pre-wrap">${esc(fullDesc)}</div></div>` : ""}
+        ${ytTags.length ? `<div class="subcard"><div class="subcard-head"><span class="subcard-label">YouTube Tags (Comma-Ready)</span><button class="btn btn-ghost btn-xs" onclick="window.__copyStr(${JSON.stringify(ytTagsStr).replace(/"/g, "&quot;")})">Copy All Tags</button></div><div class="tag-cloud">${ytTags.map((t) => `<span class="tag-pill">${esc(t)}</span>`).join("")}</div></div>` : ""}
+        ${ytSeo.pinned_comment ? `<div class="subcard"><div class="subcard-head"><span class="subcard-label">Pinned Comment Idea</span><button class="btn btn-ghost btn-xs" onclick="window.__copyStr(${JSON.stringify(ytSeo.pinned_comment).replace(/"/g, "&quot;")})">Copy</button></div><p>${esc(ytSeo.pinned_comment)}</p></div>` : ""}
+      `;
+    } else {
+      seoBox.innerHTML = "";
+    }
+
     $("manhwa-ig-caption").textContent = d.ig_caption || "";
     const tags = d.hashtags || [];
     $("manhwa-hashtags").innerHTML = tags.map((h) => `<span class="tag-pill hash">${esc(h)}</span>`).join("");
@@ -546,6 +574,44 @@
     const active = variants[state.activeManhwaVariantIndex || 0];
     const vo = active?.script || d.clean_vo_script || "";
     if (vo) copyText(vo, "Voiceover script copied!");
+  });
+
+  $("btn-smooth-vo").addEventListener("click", async () => {
+    const raw = ($("manhwa-clean-vo").textContent || "").trim();
+    if (!raw) return;
+    const btn = $("btn-smooth-vo");
+    const orig = btn.innerHTML;
+    btn.disabled = true;
+    btn.textContent = "Smoothing...";
+    try {
+      const res = await fetch("/api/manhwa/smooth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          raw_script: raw,
+          style: $("manhwa-style").value,
+          language: $("manhwa-lang").value,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || "Could not smooth script.");
+      $("manhwa-clean-vo").textContent = data.smoothed_script || raw;
+      const d = state.currentManhwaRecord?.data || {};
+      const targetRange = d.target_word_range ? ` • Target ${d.target_word_range}w` : "";
+      $("manhwa-vo-meta").textContent = `${data.word_count || 0} words • ~${data.estimated_read_time_sec || 0}s${targetRange}`;
+      // Update active variant in memory too
+      if (d.script_variants && d.script_variants[state.activeManhwaVariantIndex || 0]) {
+        d.script_variants[state.activeManhwaVariantIndex || 0].script = data.smoothed_script;
+        d.script_variants[state.activeManhwaVariantIndex || 0].word_count = data.word_count;
+        d.script_variants[state.activeManhwaVariantIndex || 0].estimated_read_time_sec = data.estimated_read_time_sec;
+      }
+      toast("Flow smoothed into continuous narration!");
+    } catch (err) {
+      toast(err.message);
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = orig;
+    }
   });
 
   $("btn-copy-active-variant").addEventListener("click", () => {
@@ -582,6 +648,263 @@
     const a = document.createElement("a");
     a.href = url;
     a.download = `${(d.manhwa_name || "manhwa").replace(/[^a-z0-9]+/gi, "_").toLowerCase()}_script.md`;
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  // WEB NOVELS (UP TO 1 HOUR — LIVE SSE STREAMING)
+  document.querySelectorAll("#wn-chips .chip").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      document.querySelectorAll("#wn-chips .chip").forEach((c) => c.classList.remove("active"));
+      chip.classList.add("active");
+      $("wn-name").value = chip.dataset.wn;
+    });
+  });
+
+  function formatDurationLabel(sec) {
+    const s = Math.max(0, Math.round(Number(sec) || 0));
+    const m = Math.floor(s / 60);
+    const rem = s % 60;
+    return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : (m > 0 ? `${m}m ${rem}s` : `${rem}s`);
+  }
+
+  function renderWebNovelMetrics(doneCount, totalCount, totalWords, targetWords, modelName = "") {
+    const estSec = Math.round(totalWords / 2.42);
+    $("wn-metrics").innerHTML = `
+      <div class="metric-card"><div class="metric-label">Chapters</div><div class="metric-value accent">${doneCount}/${totalCount}</div></div>
+      <div class="metric-card"><div class="metric-label">Words Written</div><div class="metric-value">${totalWords.toLocaleString()}</div></div>
+      <div class="metric-card"><div class="metric-label">Est. Narration</div><div class="metric-value good">${formatDurationLabel(estSec)}</div></div>
+      <div class="metric-card"><div class="metric-label">Target Words</div><div class="metric-value">${targetWords ? targetWords.toLocaleString() : "—"}</div></div>
+    `;
+  }
+
+  function renderWebNovelChapterCard(ch) {
+    const safeText = JSON.stringify(ch.text || "").replace(/"/g, "&quot;");
+    return `
+      <div class="wn-chapter-card">
+        <div class="wn-chapter-head">
+          <div>
+            <span class="beat-badge">Part ${esc(ch.number)}</span>
+            <span class="wn-chapter-title" style="margin-left:6px;">${esc(ch.title || "")}</span>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px;">
+            <span class="vo-meta-pill">${esc(ch.time_range || ch.timestamp || "")} • ${esc(ch.word_count || 0)}w</span>
+            <button class="btn btn-ghost btn-xs" onclick="window.__copyStr(${safeText})">Copy</button>
+          </div>
+        </div>
+        <div class="wn-chapter-body">${esc(ch.text || "")}</div>
+      </div>`;
+  }
+
+  function renderWebNovelSeo(seo) {
+    const box = $("wn-seo-content");
+    if (!seo) {
+      box.innerHTML = `<p class="muted">YouTube SEO will appear here once chapters finish.</p>`;
+      return;
+    }
+    const chaptersTxt = (seo.chapters || []).map((c) => `${c.timestamp} ${c.label}`).join("\n");
+    const fullDesc = `${seo.description || ""}${chaptersTxt ? `\n\nChapters:\n${chaptersTxt}` : ""}`.trim();
+    const tags = Array.isArray(seo.tags) ? seo.tags : [];
+    const tagsStr = tags.join(", ");
+    box.innerHTML = `
+      ${seo.thumbnail_hook ? `<div class="subcard ready-box"><div class="subcard-head"><span class="subcard-label">Thumbnail Hook Text</span><button class="btn btn-ghost btn-xs" onclick="window.__copyStr(${JSON.stringify(seo.thumbnail_hook).replace(/"/g, "&quot;")})">Copy</button></div><p style="font-size:17px; font-weight:800;">"${esc(seo.thumbnail_hook)}"</p></div>` : ""}
+      <div class="subcard">
+        <div class="subcard-label">5 High-CTR Long-Form Titles</div>
+        <div class="stack-sm">
+          ${(seo.titles || []).map((t) => `
+            <div class="copy-row">
+              <div><span class="style-tag">${esc(t.style || "Title")}</span><span class="copy-text">${esc(t.title || t)}</span></div>
+              <button class="btn btn-ghost btn-xs" onclick="window.__copyStr(${JSON.stringify(t.title || t).replace(/"/g, "&quot;")})">Copy</button>
+            </div>`).join("")}
+        </div>
+      </div>
+      <div class="subcard">
+        <div class="subcard-head">
+          <span class="subcard-label">Description + Real Timestamped Chapters</span>
+          <button class="btn btn-ghost btn-xs" onclick="window.__copyStr(${JSON.stringify(fullDesc).replace(/"/g, "&quot;")})">Copy Description</button>
+        </div>
+        <div class="pre-wrap">${esc(fullDesc)}</div>
+      </div>
+      ${tags.length ? `<div class="subcard"><div class="subcard-head"><span class="subcard-label">YouTube Tags</span><button class="btn btn-ghost btn-xs" onclick="window.__copyStr(${JSON.stringify(tagsStr).replace(/"/g, "&quot;")})">Copy All Tags</button></div><div class="tag-cloud">${tags.map((t) => `<span class="tag-pill">${esc(t)}</span>`).join("")}</div></div>` : ""}
+      ${seo.pinned_comment ? `<div class="subcard"><div class="subcard-head"><span class="subcard-label">Pinned Comment Idea</span><button class="btn btn-ghost btn-xs" onclick="window.__copyStr(${JSON.stringify(seo.pinned_comment).replace(/"/g, "&quot;")})">Copy</button></div><p>${esc(seo.pinned_comment)}</p></div>` : ""}
+    `;
+  }
+
+  function renderWebNovelRecord(record) {
+    state.currentWebNovelRecord = record;
+    const d = record.data || {};
+    const chapters = d.chapters || [];
+    $("wn-empty").classList.add("hidden");
+    $("wn-result").classList.remove("hidden");
+    $("wn-actions").style.display = "flex";
+    if (d.premise) {
+      $("wn-premise-text").textContent = d.premise;
+      $("wn-premise-box").classList.remove("hidden");
+    }
+    renderWebNovelMetrics(chapters.length, chapters.length, d.total_words || 0, d.total_target_words || 0, d.model_used);
+    $("wn-chapters-list").innerHTML = chapters.map(renderWebNovelChapterCard).join("");
+    $("wn-full-text").textContent = d.full_script || chapters.map((c) => c.text).join("\n\n");
+    renderWebNovelSeo(d.youtube_seo);
+  }
+
+  $("btn-stop-wn").addEventListener("click", () => {
+    if (state.wnAbort) {
+      state.wnAbort.abort();
+      toast("Stopped generation — completed chapters kept!");
+    }
+  });
+
+  $("btn-generate-wn").addEventListener("click", async () => {
+    const novelName = $("wn-name").value.trim();
+    const errEl = $("wn-error");
+    errEl.classList.add("hidden");
+    if (!novelName) {
+      errEl.textContent = "Please enter a web novel name first!";
+      errEl.classList.remove("hidden");
+      return;
+    }
+
+    const btn = $("btn-generate-wn");
+    const stopBtn = $("btn-stop-wn");
+    const prog = $("wn-progress");
+    btn.disabled = true;
+    stopBtn.classList.remove("hidden");
+    prog.classList.remove("hidden");
+    $("wn-empty").classList.add("hidden");
+    $("wn-result").classList.remove("hidden");
+    $("wn-actions").style.display = "flex";
+    $("wn-chapters-list").innerHTML = "";
+    $("wn-full-text").textContent = "";
+    $("wn-bar-fill").style.width = "4%";
+    $("wn-progress-title").textContent = `Planning ${$("wn-duration").value}-minute narration...`;
+    $("wn-live-stats").textContent = "Building chapter outline...";
+
+    const chapters = [];
+    let totalCount = 1;
+    let targetWords = Number($("wn-duration").value) * 145;
+    let totalWords = 0;
+    let currentSeo = null;
+
+    state.wnAbort = new AbortController();
+
+    try {
+      const res = await fetch("/api/webnovel/stream", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: state.wnAbort.signal,
+        body: JSON.stringify({
+          novel_name: novelName,
+          focus_arc: $("wn-arc").value.trim(),
+          duration_minutes: Number($("wn-duration").value),
+          style: $("wn-style").value,
+          language: $("wn-lang").value,
+          sample_style: $("wn-sample").value.trim(),
+          include_seo: $("wn-include-seo").checked,
+        }),
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.detail || "Failed to start web novel stream.");
+      }
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buf = "";
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        const parts = buf.split("\n\n");
+        buf = parts.pop() || "";
+
+        for (const chunk of parts) {
+          const evMatch = chunk.match(/^event:\s*(.+)$/m);
+          const dataMatch = chunk.match(/^data:\s*(.+)$/m);
+          if (!evMatch || !dataMatch) continue;
+          const ev = evMatch[1].trim();
+          const data = JSON.parse(dataMatch[1]);
+
+          if (ev === "status") {
+            $("wn-progress-title").textContent = data.message || "Working...";
+          } else if (ev === "plan") {
+            totalCount = data.chapter_count || 1;
+            targetWords = data.total_target_words || targetWords;
+            $("wn-premise-text").textContent = data.premise || "";
+            $("wn-premise-box").classList.remove("hidden");
+            renderWebNovelMetrics(0, totalCount, 0, targetWords, data.model_used);
+            $("wn-live-stats").textContent = `0 / ${totalCount} chapters • Target ~${targetWords.toLocaleString()} words`;
+            $("wn-bar-fill").style.width = "10%";
+          } else if (ev === "chapter_start") {
+            $("wn-progress-title").textContent = `Writing Part ${data.number} of ${data.total}: ${data.title}`;
+          } else if (ev === "chapter_done") {
+            chapters.push(data);
+            totalWords += data.word_count || 0;
+            const pct = Math.min(94, 10 + Math.round((chapters.length / totalCount) * 80));
+            $("wn-bar-fill").style.width = `${pct}%`;
+            $("wn-live-stats").textContent = `${chapters.length} / ${totalCount} chapters • ${totalWords.toLocaleString()} words written`;
+            $("wn-chapters-list").insertAdjacentHTML("beforeend", renderWebNovelChapterCard(data));
+            $("wn-full-text").textContent = chapters.map((c) => c.text).join("\n\n");
+            renderWebNovelMetrics(chapters.length, totalCount, totalWords, targetWords);
+            state.currentWebNovelRecord = {
+              title: `Novel: ${novelName}`,
+              data: { novel_name: novelName, duration_minutes: Number($("wn-duration").value), chapters, full_script: $("wn-full-text").textContent, total_words: totalWords, youtube_seo: currentSeo },
+            };
+          } else if (ev === "seo_done") {
+            currentSeo = data;
+            renderWebNovelSeo(data);
+          } else if (ev === "done") {
+            $("wn-bar-fill").style.width = "100%";
+            renderWebNovelRecord(data);
+            toast(`Done! ${totalWords.toLocaleString()} words saved locally!`);
+          } else if (ev === "error") {
+            throw new Error(data.detail || "Generation error.");
+          }
+        }
+      }
+    } catch (err) {
+      if (err.name !== "AbortError") {
+        errEl.textContent = err.message;
+        errEl.classList.remove("hidden");
+      }
+    } finally {
+      state.wnAbort = null;
+      btn.disabled = false;
+      stopBtn.classList.add("hidden");
+      prog.classList.add("hidden");
+    }
+  });
+
+  $("btn-copy-wn-full").addEventListener("click", () => {
+    const txt = $("wn-full-text").textContent || "";
+    if (txt) copyText(txt, "Full narration script copied!");
+  });
+
+  $("btn-export-wn-txt").addEventListener("click", () => {
+    const txt = $("wn-full-text").textContent || "";
+    if (!txt) return;
+    const name = (state.currentWebNovelRecord?.data?.novel_name || "web_novel").replace(/[^a-z0-9]+/gi, "_").toLowerCase();
+    const blob = new Blob([txt], { type: "text/plain" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${name}_narration.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  $("btn-export-wn-md").addEventListener("click", () => {
+    const rec = state.currentWebNovelRecord;
+    if (!rec) return;
+    const d = rec.data || {};
+    const chMd = (d.chapters || []).map((c) => `## [${c.time_range || c.timestamp}] Part ${c.number}: ${c.title}\n\n${c.text}`).join("\n\n---\n\n");
+    const md = `# ${d.novel_name || rec.title} (${d.duration_minutes || ""} min)\n\n${d.premise || ""}\n\n${chMd}\n`;
+    const name = (d.novel_name || "web_novel").replace(/[^a-z0-9]+/gi, "_").toLowerCase();
+    const blob = new Blob([md], { type: "text/markdown" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${name}_narration.md`;
     a.click();
     URL.revokeObjectURL(url);
   });
@@ -865,7 +1188,7 @@
       .map(
         (it) => `
       <div class="lib-card">
-        <div class="lib-type ${esc(it.type)}">${it.type === "script" ? "Script" : it.type === "manhwa_script" ? "Manhwa Script" : "Video Analysis"}</div>
+        <div class="lib-type ${esc(it.type)}">${it.type === "script" ? "Script" : it.type === "manhwa_script" ? "Manhwa Script" : it.type === "web_novel" ? "Web Novel" : "Video Analysis"}</div>
         <div class="lib-title">${esc(it.title)}</div>
         <div class="lib-preview">${esc(it.preview || "")}</div>
         <div class="lib-actions">
@@ -898,6 +1221,9 @@
     } else if (rec.type === "manhwa_script") {
       renderManhwaRecord(rec);
       switchView("manhwa-view");
+    } else if (rec.type === "web_novel") {
+      renderWebNovelRecord(rec);
+      switchView("webnovel-view");
     } else {
       renderVideoRecord(rec);
       switchView("video-view");
@@ -909,6 +1235,26 @@
     toast("Deleted from local library");
     loadLibrary();
   };
+
+  // Theme Toggle (Light / Dark Mode)
+  const themeBtn = $("btn-theme-toggle");
+  function syncThemeUI() {
+    const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+    $("theme-icon").textContent = isDark ? "☀️" : "🌙";
+    $("theme-label").textContent = isDark ? "Light Mode" : "Dark Mode";
+  }
+  syncThemeUI();
+  themeBtn.addEventListener("click", () => {
+    const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+    if (isDark) {
+      document.documentElement.removeAttribute("data-theme");
+      localStorage.setItem("ck-theme", "light");
+    } else {
+      document.documentElement.setAttribute("data-theme", "dark");
+      localStorage.setItem("ck-theme", "dark");
+    }
+    syncThemeUI();
+  });
 
   // Initial load
   refreshStatus();

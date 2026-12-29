@@ -420,8 +420,22 @@ def _manhwa_word_budget(duration: str) -> tuple[int, int]:
     return (110, 155)
 
 
+CONTINUOUS_FLOW_RULE = """
+CRITICAL SENTENCE-FLOW RULE (NO CHOPPY FRAGMENTS!):
+- BAD (choppy, broken, robotic — NEVER write like this):
+  "In his victory, he sensed something odd. As the crowd cheered, he felt a chill. Looking around, he saw the masked figure slipping away. It couldn't be. Yet, he knew he had to follow. The figure led him to a hidden chamber. Inside, a diary, a revelation. His enemy had orchestrated everything. He was alone, but not for long."
+- GOOD (smooth, continuous, connected storytelling — ALWAYS write like this):
+  "Even after winning, our guy sensed something was terribly wrong. While the crowd celebrated, he noticed a masked figure quietly slipping away. Something about him felt suspicious, so our guy decided to follow. The figure led him straight to a hidden chamber, where he discovered a diary revealing the shocking truth: his enemy had orchestrated everything from the beginning. Little did he know, this discovery was only the beginning of an even bigger revelation!"
+
+HOW TO ENFORCE CONTINUOUS FLOW:
+- NEVER write choppy 2–5 word fragments like "It couldn't be." or "Inside, a diary, a revelation." or "He was alone, but not for long."
+- Connect cause → effect and action → reaction smoothly using natural bridges: "Even after...", "While...", "Something about..., so...", "..., where he discovered...", "Instead of..., he...", "Before anyone could react,...", "Little did he know,..."
+- Every sentence should be a complete, natural spoken thought (roughly 11–22 words) that flows effortlessly straight into the next sentence.
+""".strip()
+
+
 USER_NARRATION_REFERENCE = """
-GOLD-STANDARD CREATOR STYLE EXAMPLE (match this EXACT continuous plot-explaining flow, playful "Our boy / our guy" tone, crisp sentence momentum, and zero-fluff pacing — do NOT copy its plot):
+GOLD-STANDARD CREATOR STYLE EXAMPLE (match this EXACT continuous plot-explaining flow, playful "Our boy / our guy" tone, smooth connected sentences, and zero-fluff pacing — do NOT copy its plot):
 "Our boy shocked everyone by offering a huge bundle of money to a ghost baddie just to meet her boss. When the boss finally arrived, our guy casually asked how much he wanted for his cafeteria. The ghost demanded 7 million Ghost Coins, but our guy simply paid 8 million and secured the deal! As the new boss, he ended the bizarre mission at 12:30 so visitors could leave safely. He even cleared six months of unpaid wages and promised timely salaries, instantly turning the doubtful ghosts into loyal employees!"
 
 WHAT MAKES THIS STYLE WORK:
@@ -595,16 +609,17 @@ Return ONLY valid JSON:
     chosen_hook = hooks_list[best_idx] if 0 <= best_idx < len(hooks_list) else (hooks_list[0] if hooks_list else {})
 
     # AGENT 2: Manhwa Narration Scriptwriter
-    writer_sys = f"""You are a top Manhwa Panel Video NARRATOR who EXPLAINS the actual story fast, naturally, and entertainingly from beginning to end.
+    writer_sys = f"""You are a top Manhwa Panel Video NARRATOR who EXPLAINS the actual story smoothly, continuously, and entertainingly from beginning to end.
 {ANTI_SLOP_RULES}
+{CONTINUOUS_FLOW_RULE}
 {style_mirror_block}
 NARRATION CRAFT RULES:
 - Write in {language}.
-- CONTINUOUS STORY EXPLANATION: Keep moving the plot forward sentence after sentence! Never stall on vague hype, never cut off mid-story, and never repeat the hook twice.
+- CONTINUOUS STORY EXPLANATION: Keep moving the plot forward sentence after sentence in smooth, connected storytelling! Never stall on vague hype, never cut off mid-story, and never repeat the hook twice.
 - Follow the exact NARRATION STYLE guide above (POV, tone, and rhythm).
 - Every sentence must describe a concrete story event, smart move, flex, twist, or payoff.
 - STRICT voiceover length: {min_words} to {max_words} spoken words total so it matches {duration} naturally. Do NOT stop early below {min_words} words!
-- In `clean_vo_script`, write the COMPLETE flowing narration continuously (1–2 crisp paragraphs) ready to read out loud or paste straight into TTS.
+- In `clean_vo_script`, write the COMPLETE flowing narration continuously (1–2 crisp, connected paragraphs — ZERO choppy fragments!) ready to read out loud or paste straight into TTS.
 - Include 6 to 9 sequential story beats matching the panels.
 - Do NOT invent fake chapter numbers.
 Return ONLY valid JSON:
@@ -618,7 +633,7 @@ Return ONLY valid JSON:
       "sfx": "optional subtle SFX / music cue"
     }}
   ],
-  "clean_vo_script": "the complete continuous narration script ONLY, formatted into natural spoken paragraphs for easy reading/TTS",
+  "clean_vo_script": "the complete continuous narration script ONLY, formatted into natural connected spoken paragraphs for easy reading/TTS",
   "loop_line": "final narration line that flows smoothly back into the opening hook",
   "titles": ["viral title 1", "viral title 2", "viral title 3"],
   "ig_caption": "short humanized high-retention Instagram caption with line breaks and a natural comment trigger",
@@ -654,9 +669,10 @@ Return ONLY valid JSON:
     # AGENT 3: Humanizer & Retention Editor (optional)
     if use_multi_agent and script_data.get("beats"):
         editor_sys = f"""You are a ruthless Manhwa Edit Retention Editor.
-Polish the voiceover lines in every beat so they sound 100% human, punchy, dramatic (never cheesy/AI-sounding), and impossible to scroll past.
+Rewrite weak or choppy lines into smooth, continuous, connected narration (zero staccato fragments, zero AI vibe, impossible to scroll past).
 {ANTI_SLOP_RULES}
-Keep the language as {language}. Keep the same beats structure and sharpen weak lines, tighten pacing, and make the loop hit harder.
+{CONTINUOUS_FLOW_RULE}
+Keep the language as {language}. Keep the same beats structure and sharpen pacing, make sentences connect naturally with bridges, and make the ending hit harder.
 Return ONLY valid JSON:
 {{
   "beats": [
@@ -705,14 +721,16 @@ Return ONLY valid JSON:
             f"{i+1}. [{h.get('type', 'Hook')}] \"{h.get('line', '')}\""
             for i, h in enumerate(hooks_list[:3])
         )
-        variants_sys = f"""You are a viral Manhwa NARRATION scriptwriter who EXPLAINS the actual story from start to finish.
+        variants_sys = f"""You are a viral Manhwa NARRATION scriptwriter who EXPLAINS the actual story smoothly from start to finish.
 Write 3 DIFFERENT complete, continuous, ready-to-record narration scripts for {manhwa_name}.
-Each variant MUST open with a DIFFERENT hook sentence and then KEEP EXPLAINING concrete story events all the way to a satisfying payoff!
+Each variant MUST open with a DIFFERENT hook sentence and then KEEP EXPLAINING concrete story events in smooth, connected sentences all the way to a satisfying payoff!
 {ANTI_SLOP_RULES}
+{CONTINUOUS_FLOW_RULE}
 {style_mirror_block}
 RULES:
 - Language: {language}.
 - Strictly follow the NARRATION STYLE guide above (POV, tone, and rhythm).
+- NEVER write choppy 2–5 word fragments — connect every action smoothly like natural spoken storytelling!
 - NEVER stop at a teaser or vague hype — every single sentence advances the plot with action, twists, smart moves, or comedy.
 - Each variant MUST be strictly {min_words}–{max_words} spoken words (sized for {duration}). Do NOT write short summaries!
 - Pure continuous spoken narration ONLY — NO brackets, NO timestamps, NO SFX labels, NO "[HOOK]" headers.
@@ -791,6 +809,59 @@ Return ONLY valid JSON:
             "estimated_read_time_sec": max(1, int(round(wc / 2.5))),
         })
 
+    # AGENT 5: Dedicated High-Retention Manhwa YouTube SEO Pack
+    yt_seo: dict[str, Any] = {
+        "titles": [{"style": "Viral", "title": t} for t in (script_data.get("titles") or [])],
+        "description": "",
+        "tags": [],
+        "pinned_comment": "",
+        "thumbnail_hook": "",
+        "hashtags": [],
+    }
+    try:
+        yt_sys = f"""You are a YouTube Shorts & Long-Form SEO expert specializing in viral MANHWA recap & panel edit channels.
+Create high-CTR, high-retention YouTube SEO that sounds 100% human and drives search + browse views + comments.
+{ANTI_SLOP_RULES}
+Return ONLY valid JSON:
+{{
+  "titles": [
+    {{"style": "Browse / Curiosity", "title": "scroll-stopping human title under 65 chars"}},
+    {{"style": "Search / Keyword", "title": "title including {manhwa_name} + manhwa keyword"}},
+    {{"style": "Cold / Twist Hook", "title": "punchy curiosity-gap title"}},
+    {{"style": "Shorts-Ready", "title": "ultra-clean 4-7 word title"}},
+    {{"style": "Direct Value / Recap", "title": "clear manhwa recap title"}}
+  ],
+  "description": "High-retention YouTube description (strong first 2 lines before 'more' with {manhwa_name} and natural manhwa keywords, short engaging summary, natural CTA to subscribe/comment — zero AI fluff).",
+  "tags": ["{manhwa_name.lower()}", "manhwa", "manhwa recap", "manhwa edit", "webtoon", "manhwa recommendations", "best manhwa", "action manhwa", "manhwa shorts", "op mc manhwa", "korean comic", "manhwa explained"],
+  "pinned_comment": "a casual question about this manhwa moment that sparks real debate/replies",
+  "thumbnail_hook": "2-4 bold punchy words for cover/thumbnail text",
+  "hashtags": ["#manhwa", "#manhwarecap", "#webtoon", "#shorts"]
+}}"""
+        yt_prompt = (
+            f"Create high-retention YouTube SEO for this manhwa video:\n\n"
+            f"Manhwa Name: {manhwa_name}\n"
+            f"Platform: {platform} | Duration: {duration} | Narration Style: {style}\n"
+            f"Premise: {hook_data.get('premise_summary', '')}\n"
+            f"Script Preview:\n{clean_vo[:1400]}\n"
+        )
+        yt_raw = await client.chat(yt_sys, yt_prompt, json_mode=True, model=model_used, temperature=0.7)
+        parsed_yt = extract_json_object(yt_raw)
+        if parsed_yt:
+            yt_seo = parsed_yt
+            if parsed_yt.get("titles"):
+                script_data["titles"] = [str(t.get("title") if isinstance(t, dict) else t) for t in parsed_yt["titles"]][:5]
+            agent_log.append({
+                "agent": "Manhwa YouTube SEO Strategist",
+                "status": "completed",
+                "summary": f"Generated {len(parsed_yt.get('titles', []))} CTR titles, SEO description, {len(parsed_yt.get('tags', []))} tags & pinned comment.",
+            })
+    except Exception as exc:
+        agent_log.append({
+            "agent": "Manhwa YouTube SEO Strategist",
+            "status": "skipped",
+            "summary": f"Used basic titles (YT SEO pass skipped: {exc})",
+        })
+
     word_count = len(clean_vo.split()) if clean_vo else 0
 
     return {
@@ -807,6 +878,7 @@ Return ONLY valid JSON:
         "script_variants": script_variants,
         "loop_line": script_data.get("loop_line", ""),
         "titles": script_data.get("titles", []),
+        "youtube_seo": yt_seo,
         "ig_caption": script_data.get("ig_caption", ""),
         "hashtags": script_data.get("hashtags", []),
         "retention_score": max(1, min(100, retention_score)),
@@ -815,3 +887,254 @@ Return ONLY valid JSON:
         "estimated_read_time_sec": max(1, int(round(word_count / 2.5))) if word_count else 0,
         "agent_log": agent_log,
     }
+
+
+async def smooth_manhwa_narration(
+    client: LocalLLMClient,
+    *,
+    raw_script: str,
+    style: str = "Our Boy Recap Narrator (Signature Style)",
+    language: str = "English",
+) -> dict[str, Any]:
+    """Turn a choppy/fragmented manhwa script into smooth, continuous storytelling narration."""
+    model_used = await client.resolve_model()
+    guide = _get_narration_guide(style, "")
+    sys_prompt = f"""You are a Manhwa Narration Flow Editor.
+Your ONLY job is to take a choppy or fragmented draft script and rewrite it into ONE smooth, continuous, connected storytelling paragraph (or 2 short paragraphs) while keeping ALL the original plot events and facts intact.
+{CONTINUOUS_FLOW_RULE}
+{guide}
+{ANTI_SLOP_RULES}
+RULES:
+- Language: {language}.
+- Keep every plot detail from the input — do NOT invent random new scenes.
+- Eliminate ALL choppy 2–5 word fragments and merge them smoothly with natural transitions ("Even after...", "While...", "so...", "..., where he discovered...", "Little did he know,...").
+- End with a punchy, smooth closing line.
+- Return ONLY the fixed continuous script text (no intro, no quotes, no JSON)."""
+
+    fixed = await client.chat(
+        sys_prompt,
+        f"Rewrite this choppy draft into smooth continuous narration:\n\n{raw_script.strip()}",
+        model=model_used,
+        temperature=0.65,
+    )
+    fixed_clean = fixed.strip().strip('"').strip()
+    wc = len(fixed_clean.split())
+    return {
+        "model_used": model_used,
+        "original_script": raw_script.strip(),
+        "smoothed_script": fixed_clean,
+        "word_count": wc,
+        "estimated_read_time_sec": max(1, int(round(wc / 2.5))) if wc else 0,
+    }
+
+
+WEB_NOVEL_CHAPTER_COUNTS: dict[int, int] = {
+    5: 1,
+    10: 2,
+    15: 3,
+    20: 4,
+    30: 6,
+    45: 8,
+    60: 12,
+}
+
+
+def _fmt_mmss(total_seconds: int) -> str:
+    sec = max(0, int(total_seconds))
+    h = sec // 3600
+    m = (sec % 3600) // 60
+    s = sec % 60
+    if h > 0:
+        return f"{h}:{m:02d}:{s:02d}"
+    return f"{m:02d}:{s:02d}"
+
+
+def get_web_novel_plan_spec(duration_minutes: int) -> tuple[int, int, int]:
+    """Return (chapter_count, target_words_per_chapter, total_target_words)."""
+    mins = max(5, min(60, int(duration_minutes or 15)))
+    if mins in WEB_NOVEL_CHAPTER_COUNTS:
+        chapters = WEB_NOVEL_CHAPTER_COUNTS[mins]
+    else:
+        chapters = max(1, min(12, round(mins / 5)))
+    total_target = mins * 145
+    per_chapter = max(450, min(900, round(total_target / chapters)))
+    return chapters, per_chapter, total_target
+
+
+async def plan_web_novel_outline(
+    client: LocalLLMClient,
+    *,
+    novel_name: str,
+    focus_arc: str,
+    duration_minutes: int,
+    style: str,
+    language: str,
+    sample_style: str = "",
+) -> dict[str, Any]:
+    chapter_count, words_per_ch, total_target = get_web_novel_plan_spec(duration_minutes)
+    model_used = await client.resolve_model()
+    style_guide = _get_narration_guide(style, sample_style)
+    sec_per_ch = int(round((duration_minutes * 60) / chapter_count))
+
+    sys_prompt = f"""You are a master Web Novel Video Story Architect who turns epic web novels into binge-worthy {duration_minutes}-minute narrated YouTube videos.
+{ANTI_SLOP_RULES}
+Plan EXACTLY {chapter_count} sequential narrative chapters that flow from a killer opening hook all the way to a gripping payoff/cliffhanger.
+Do NOT invent fake chapter numbers from the source novel — name each video section cleanly.
+Return ONLY valid JSON:
+{{
+  "video_hook": "strong opening 1-2 sentence hook for the very start of the video",
+  "premise": "2-sentence overview of this narration arc",
+  "chapters": [
+    {{
+      "number": 1,
+      "title": "short compelling section title",
+      "summary": "2-3 sentences explaining exactly what happens in this part so the narrator covers concrete plot events with zero repetition",
+      "transition_out": "how this part hands off smoothly into the next part"
+    }}
+  ]
+}}"""
+
+    prompt = (
+        f"Web Novel: {novel_name}\n"
+        f"Focus / Arc: {focus_arc or 'Start from the gripping beginning of the story and build through its biggest twists, conflicts, and power-ups.'}\n"
+        f"Total Duration: {duration_minutes} minutes (~{total_target} spoken words total across {chapter_count} parts, ~{words_per_ch} words each)\n"
+        f"Narration Style: {style}\n"
+        f"Language: {language}\n"
+        f"{style_guide}\n"
+    )
+    raw = await client.chat(sys_prompt, prompt, json_mode=True, model=model_used, temperature=0.75)
+    parsed = extract_json_object(raw) or {}
+    raw_chapters = parsed.get("chapters") if isinstance(parsed.get("chapters"), list) else []
+
+    chapters: list[dict[str, Any]] = []
+    for i in range(chapter_count):
+        src = raw_chapters[i] if i < len(raw_chapters) and isinstance(raw_chapters[i], dict) else {}
+        start_s = i * sec_per_ch
+        end_s = min(duration_minutes * 60, (i + 1) * sec_per_ch)
+        chapters.append({
+            "number": i + 1,
+            "title": str(src.get("title") or f"Part {i + 1}"),
+            "summary": str(src.get("summary") or f"Continue {novel_name}'s story forward with rising tension, concrete actions, and major consequences."),
+            "transition_out": str(src.get("transition_out") or "Lead smoothly into the next escalation."),
+            "start_sec": start_s,
+            "end_sec": end_s,
+            "timestamp": _fmt_mmss(start_s),
+            "time_range": f"{_fmt_mmss(start_s)}–{_fmt_mmss(end_s)}",
+        })
+
+    return {
+        "model_used": model_used,
+        "duration_minutes": duration_minutes,
+        "chapter_count": chapter_count,
+        "words_per_chapter": words_per_ch,
+        "total_target_words": total_target,
+        "video_hook": str(parsed.get("video_hook") or ""),
+        "premise": str(parsed.get("premise") or f"A full {duration_minutes}-minute continuous narration of {novel_name}."),
+        "chapters": chapters,
+    }
+
+
+async def write_web_novel_chapter(
+    client: LocalLLMClient,
+    *,
+    model: str,
+    novel_name: str,
+    style: str,
+    language: str,
+    sample_style: str,
+    chapter: dict[str, Any],
+    total_chapters: int,
+    target_words: int,
+    video_hook: str,
+    previous_tail: str = "",
+) -> dict[str, Any]:
+    style_guide = _get_narration_guide(style, sample_style)
+    ch_num = chapter["number"]
+    is_first = ch_num == 1
+    is_last = ch_num == total_chapters
+
+    opening_rule = (
+        f'- Start immediately with the gripping opening hook: "{video_hook}" (if it sounds natural, polish its flow).'
+        if is_first and video_hook
+        else "- Continue SEAMLESSLY right from where the previous part ended. Do NOT re-introduce the story, do NOT say 'In part 2' or 'Previously'."
+    )
+    ending_rule = (
+        "- End with a deeply satisfying payoff + a subtle human closing line inviting viewers to subscribe or share their favorite moment."
+        if is_last
+        else f"- End on a smooth forward momentum line that bridges naturally into the next part ({chapter.get('transition_out', '')})."
+    )
+
+    sys_prompt = f"""You are a master Web Novel NARRATOR writing Part {ch_num} of {total_chapters} for a long-form narrated YouTube video about {novel_name}.
+{ANTI_SLOP_RULES}
+{CONTINUOUS_FLOW_RULE}
+{style_guide}
+STRICT WRITING RULES:
+- Language: {language}.
+- Target length: approximately {target_words} spoken words (aim between {int(target_words * 0.85)} and {int(target_words * 1.15)} words). Keep explaining concrete plot events richly — do NOT rush or cut off early!
+- Pure continuous spoken narration ONLY: NO headings, NO "Part {ch_num}:", NO brackets, NO timestamps, NO SFX tags, NO markdown.
+- Format into clean, easy-to-read spoken paragraphs with natural breathing breaks.
+{opening_rule}
+{ending_rule}"""
+
+    context_block = f"PREVIOUS PART ENDED WITH:\n\"\"\"\n{previous_tail[-550:]}\n\"\"\"\n\n" if previous_tail else ""
+    user_prompt = (
+        f"{context_block}"
+        f"CURRENT SECTION ({chapter['time_range']}) — {chapter['title']}\n"
+        f"WHAT HAPPENS IN THIS PART:\n{chapter['summary']}\n\n"
+        f"Write the full continuous narration for Part {ch_num} of {total_chapters} now."
+    )
+
+    text = await client.chat(sys_prompt, user_prompt, model=model, temperature=0.76, timeout=300.0)
+    cleaned = text.strip()
+    wc = len(cleaned.split())
+    return {
+        **chapter,
+        "text": cleaned,
+        "word_count": wc,
+        "estimated_read_time_sec": max(1, int(round(wc / 2.42))),
+    }
+
+
+async def generate_web_novel_seo(
+    client: LocalLLMClient,
+    *,
+    model: str,
+    novel_name: str,
+    duration_minutes: int,
+    premise: str,
+    chapters: list[dict[str, Any]],
+) -> dict[str, Any]:
+    chapter_lines = "\n".join(f"{c['timestamp']} {c['title']}" for c in chapters)
+    sys_prompt = f"""You are a YouTube SEO strategist for long-form Web Novel & Light Novel narration channels.
+{ANTI_SLOP_RULES}
+Return ONLY valid JSON:
+{{
+  "titles": [
+    {{"style": "Browse / Curiosity", "title": "scroll-stopping human title under 70 chars"}},
+    {{"style": "Search / Keyword", "title": "{novel_name} full story / explanation title"}},
+    {{"style": "Bold / Epic Hook", "title": "punchy intrigue title"}},
+    {{"style": "Duration Hook", "title": "title highlighting full {duration_minutes}-minute deep dive"}},
+    {{"style": "Direct Recap", "title": "clean searchable title"}}
+  ],
+  "description": "High-retention YouTube description (strong first 2 lines before 'more' with {novel_name} keywords, engaging overview, subtle subscribe CTA — NO AI fluff). Do NOT include chapters here; we append real timestamps automatically.",
+  "tags": ["{novel_name.lower()}", "web novel", "web novel recap", "novel explained", "light novel", "manhwa", "fantasy novel", "op mc", "progression fantasy", "story narration", "audiobook style", "full story"],
+  "thumbnail_hook": "2-4 bold punchy words for thumbnail",
+  "pinned_comment": "casual question sparking real discussion about {novel_name}"
+}}"""
+
+    raw = await client.chat(
+        sys_prompt,
+        f"Web Novel: {novel_name} ({duration_minutes} minutes)\nPremise: {premise}\nChapters:\n{chapter_lines}",
+        json_mode=True,
+        model=model,
+        temperature=0.68,
+    )
+    parsed = extract_json_object(raw) or {
+        "titles": [{"style": "Full Story", "title": f"{novel_name}: Full {duration_minutes}-Minute Story Narration"}],
+        "description": f"Sit back and enjoy the full {duration_minutes}-minute narration of {novel_name}.",
+        "tags": [novel_name.lower(), "web novel", "novel explained", "story narration"],
+        "thumbnail_hook": "IT ALL BEGAN",
+        "pinned_comment": f"Which moment in {novel_name} hit the hardest for you?",
+    }
+    parsed["chapters"] = [{"timestamp": c["timestamp"], "label": c["title"]} for c in chapters]
+    return parsed

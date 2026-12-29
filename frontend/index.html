@@ -4,8 +4,15 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CreatorKit — Local AI Creator Studio</title>
-  <link rel="icon" type="image/png" href="/static/logo-icon.png?v=3.0" />
-  <link rel="stylesheet" href="/static/styles.css?v=3.0" />
+  <link rel="icon" type="image/png" href="/static/logo-icon.png?v=3.4" />
+  <link rel="stylesheet" href="/static/styles.css?v=3.4" />
+  <script>
+    (function () {
+      var t = localStorage.getItem("ck-theme");
+      if (!t && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) t = "dark";
+      if (t === "dark") document.documentElement.setAttribute("data-theme", "dark");
+    })();
+  </script>
 </head>
 <body>
   <!-- Soft ambient drifting aura behind bright white canvas -->
@@ -31,6 +38,10 @@
           <span class="nav-icon">&#128214;</span>
           <span>Manhwa Scripts</span>
         </button>
+        <button class="nav-btn" data-view="webnovel-view">
+          <span class="nav-icon">&#128218;</span>
+          <span>Web Novels</span>
+        </button>
         <button class="nav-btn" data-view="video-view">
           <span class="nav-icon">&#9654;</span>
           <span>Video Analyzer</span>
@@ -46,6 +57,11 @@
       </nav>
 
       <div class="sidebar-footer">
+        <button type="button" class="theme-toggle" id="btn-theme-toggle" aria-label="Toggle dark or light mode">
+          <span class="tt-icon" id="theme-icon">&#127769;</span>
+          <span class="tt-label" id="theme-label">Dark Mode</span>
+          <span class="tt-pill"><span class="tt-thumb"></span></span>
+        </button>
         <button type="button" class="status-card" id="sidebar-status-card" title="Open Local AI Setup">
           <div class="status-row">
             <span class="status-dot offline" id="status-dot"></span>
@@ -437,7 +453,7 @@
                 <button class="tab active" data-tab="mw-tab-vo">Full VO &amp; Variants</button>
                 <button class="tab" data-tab="mw-tab-beats">Panel Beats</button>
                 <button class="tab" data-tab="mw-tab-hooks">3 Hooks</button>
-                <button class="tab" data-tab="mw-tab-seo">Titles &amp; IG</button>
+                <button class="tab" data-tab="mw-tab-seo">YT SEO &amp; IG</button>
               </div>
 
               <div class="tab-panel active" id="mw-tab-vo">
@@ -445,6 +461,7 @@
                   <div class="variant-pills" id="manhwa-variant-pills"></div>
                   <div class="vo-toolbar-actions">
                     <span class="vo-meta-pill" id="manhwa-vo-meta">0 words • 0s</span>
+                    <button class="btn btn-ghost btn-sm" id="btn-smooth-vo" title="Rewrite choppy sentences into smooth continuous narration">&#10024; Fix Flow</button>
                     <button class="btn btn-primary btn-sm" id="btn-copy-active-variant">&#128203; Copy This VO</button>
                     <button class="btn btn-ghost btn-sm" id="btn-copy-all-variants">Copy All</button>
                   </div>
@@ -471,6 +488,7 @@
               </div>
 
               <div class="tab-panel" id="mw-tab-seo">
+                <div id="manhwa-yt-seo-box"></div>
                 <div class="subcard">
                   <div class="subcard-label">Viral Title Options</div>
                   <div class="stack-sm" id="manhwa-titles-list"></div>
@@ -483,6 +501,171 @@
                   <div class="pre-wrap" id="manhwa-ig-caption"></div>
                   <div class="tag-cloud" id="manhwa-hashtags" style="margin-top:10px;"></div>
                 </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- WEB NOVELS (UP TO 1 HOUR) VIEW -->
+      <section class="view" id="webnovel-view">
+        <header class="view-header stagger">
+          <div>
+            <div class="eyebrow">Long-Form Continuous Narration</div>
+            <h1>Web Novels Studio</h1>
+            <p class="subtitle">Generate seamless, chapter-by-chapter web novel narration scripts from <strong>5 minutes up to 1 full hour</strong> — streamed live with automatic YouTube SEO &amp; timestamped chapters.</p>
+          </div>
+          <div class="header-badges">
+            <span class="badge badge-accent">&#9201; Up to 60 Min • ~8,700 Words</span>
+          </div>
+        </header>
+
+        <div class="split-grid">
+          <!-- Input Panel -->
+          <div class="panel stagger">
+            <div class="panel-title">
+              <span class="title-dot"></span>
+              Web Novel Setup
+            </div>
+
+            <div class="field">
+              <label for="wn-name">Web Novel Title</label>
+              <input id="wn-name" type="text" placeholder="e.g. Shadow Slave, Lord of the Mysteries, Reverend Insanity..." />
+              <div class="chip-row" id="wn-chips">
+                <button type="button" class="chip" data-wn="Shadow Slave">Shadow Slave</button>
+                <button type="button" class="chip" data-wn="Lord of the Mysteries">Lord of the Mysteries</button>
+                <button type="button" class="chip" data-wn="Reverend Insanity">Reverend Insanity</button>
+                <button type="button" class="chip" data-wn="Omniscient Reader's Viewpoint">ORV</button>
+                <button type="button" class="chip" data-wn="The Beginning After the End">TBATE</button>
+                <button type="button" class="chip" data-wn="Mother of Learning">Mother of Learning</button>
+                <button type="button" class="chip" data-wn="Cradle">Cradle</button>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="wn-arc">Arc / Focus <span class="opt">(optional)</span></label>
+              <input id="wn-arc" type="text" placeholder="e.g. Forgotten Shore arc, volume 1 recap, awakening..." />
+            </div>
+
+            <div class="row-2">
+              <div class="field">
+                <label for="wn-duration">Duration (up to 1 hr)</label>
+                <select id="wn-duration">
+                  <option value="5">5 min (1 part • ~725w)</option>
+                  <option value="10">10 min (2 parts • ~1,450w)</option>
+                  <option value="15" selected>15 min (3 parts • ~2,175w)</option>
+                  <option value="20">20 min (4 parts • ~2,900w)</option>
+                  <option value="30">30 min (6 parts • ~4,350w)</option>
+                  <option value="45">45 min (8 parts • ~6,525w)</option>
+                  <option value="60">60 min / 1 Hour (12 parts • ~8,700w)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="wn-lang">Language</label>
+                <select id="wn-lang">
+                  <option value="English" selected>English</option>
+                  <option value="Hinglish (Hindi in English letters)">Hinglish</option>
+                  <option value="Simple Easy English">Simple English</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="wn-style">Narration Style</label>
+              <select id="wn-style">
+                <option value="Third-Person POV (He / She Storyteller)" selected>3rd Person Clean Storyteller</option>
+                <option value="Our Boy Recap Narrator (Signature Style)">&quot;Our Boy&quot; Fast Recap (Your Style)</option>
+                <option value="Mystery &amp; Twist Narrator">Mystery &amp; Twist</option>
+                <option value="Cold Aura / Badass Narrator">Cold Aura / Badass</option>
+                <option value="Emotional / Heart-Wrenching">Emotional / Dramatic</option>
+                <option value="Funny / Unhinged Comedy">Funny / Comedy</option>
+                <option value="Fast Lore &amp; Power Breakdown">Lore &amp; Power Breakdown</option>
+                <option value="First-Person POV (I Am the MC)">1st Person (&quot;I…&quot;)</option>
+                <option value="Second-Person POV (Imagine You)">2nd Person (&quot;You…&quot;)</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="wn-sample">Match My Narration Style <span class="opt">(optional sample)</span></label>
+              <textarea id="wn-sample" rows="2" placeholder="Paste a short paragraph of your own narration to mirror your exact flow..."></textarea>
+            </div>
+
+            <label class="toggle-row switch-row">
+              <input type="checkbox" id="wn-include-seo" checked />
+              <span class="switch-track"><span class="switch-thumb"></span></span>
+              <span>Auto-generate YouTube SEO &amp; timestamped chapters</span>
+            </label>
+
+            <div class="btn-row">
+              <button id="btn-generate-wn" class="btn btn-primary" style="flex:1;">
+                <span>&#128218; Generate Long-Form Script</span>
+              </button>
+              <button id="btn-stop-wn" class="btn btn-danger hidden">Stop</button>
+            </div>
+
+            <div class="progress-box hidden" id="wn-progress">
+              <div class="progress-top">
+                <div class="spinner"></div>
+                <div>
+                  <div class="progress-title" id="wn-progress-title">Planning story arc...</div>
+                  <div class="progress-sub" id="wn-progress-sub">Streaming live chapters from your local AI</div>
+                </div>
+              </div>
+              <div class="wn-bar-track">
+                <div class="wn-bar-fill" id="wn-bar-fill" style="width:4%;"></div>
+              </div>
+              <div class="muted" id="wn-live-stats" style="font-size:12px;">0 / 0 chapters • 0 words written</div>
+            </div>
+
+            <div class="error-banner hidden" id="wn-error"></div>
+          </div>
+
+          <!-- Output Panel -->
+          <div class="panel output-panel stagger">
+            <div class="output-header">
+              <div class="panel-title">
+                <span class="title-dot teal"></span>
+                Narration Output
+              </div>
+              <div class="output-actions" id="wn-actions" style="display:none;">
+                <button class="btn btn-ghost btn-sm" id="btn-copy-wn-full">&#128203; Copy Full</button>
+                <button class="btn btn-ghost btn-sm" id="btn-export-wn-txt">.txt</button>
+                <button class="btn btn-ghost btn-sm" id="btn-export-wn-md">.md</button>
+              </div>
+            </div>
+
+            <div class="empty-state" id="wn-empty">
+              <div class="empty-illustration">
+                <div class="pulse-ring"></div>
+                <div class="empty-icon">&#128218;</div>
+              </div>
+              <h3>Up to 1 full hour of continuous narration</h3>
+              <p>Chapters stream in live one by one with smooth transitions, zero repetition, full word count tracking, and ready-to-paste YouTube timestamps.</p>
+            </div>
+
+            <div id="wn-result" class="hidden">
+              <div class="metric-strip" id="wn-metrics"></div>
+
+              <div class="tabs" data-tab-group="webnovel">
+                <button class="tab active" data-tab="wn-tab-chapters">Chapters</button>
+                <button class="tab" data-tab="wn-tab-full">Full Script</button>
+                <button class="tab" data-tab="wn-tab-seo">YT SEO &amp; Timestamps</button>
+              </div>
+
+              <div class="tab-panel active" id="wn-tab-chapters">
+                <div class="subcard hidden" id="wn-premise-box">
+                  <div class="subcard-label">Arc Premise</div>
+                  <p id="wn-premise-text"></p>
+                </div>
+                <div class="stack" id="wn-chapters-list"></div>
+              </div>
+
+              <div class="tab-panel" id="wn-tab-full">
+                <pre class="script-body" id="wn-full-text"></pre>
+              </div>
+
+              <div class="tab-panel" id="wn-tab-seo">
+                <div id="wn-seo-content"><p class="muted">YouTube SEO &amp; timestamped chapters will appear here once all chapters finish.</p></div>
               </div>
             </div>
           </div>
@@ -631,6 +814,7 @@
             <button class="chip active" data-filter="all">All</button>
             <button class="chip" data-filter="script">Scripts</button>
             <button class="chip" data-filter="manhwa_script">Manhwa</button>
+            <button class="chip" data-filter="web_novel">Web Novels</button>
             <button class="chip" data-filter="video_analysis">Video Analyses</button>
           </div>
           <div id="library-list" class="library-grid"></div>
@@ -769,6 +953,6 @@
     <span id="toast-text">Copied!</span>
   </div>
 
-  <script src="/static/app.js?v=3.0"></script>
+  <script src="/static/app.js?v=3.4"></script>
 </body>
 </html>

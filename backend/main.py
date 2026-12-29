@@ -8,11 +8,20 @@ from typing import Any
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+import json
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from backend.agents import run_manhwa_script_pipeline, run_script_pipeline, run_video_seo_pipeline
+from backend.agents import (
+    generate_web_novel_seo,
+    plan_web_novel_outline,
+    run_manhwa_script_pipeline,
+    run_script_pipeline,
+    run_video_seo_pipeline,
+    smooth_manhwa_narration,
+    write_web_novel_chapter,
+)
 from backend.config import (
     ALLOWED_VIDEO_EXTENSIONS,
     FRONTEND_DIR,
@@ -75,6 +84,22 @@ class ManhwaScriptRequest(BaseModel):
     sample_style: str = ""
     use_multi_agent: bool = True
     generate_variants: bool = True
+
+
+class ManhwaSmoothRequest(BaseModel):
+    raw_script: str
+    style: str = "Our Boy Recap Narrator (Signature Style)"
+    language: str = "English"
+
+
+class WebNovelRequest(BaseModel):
+    novel_name: str
+    focus_arc: str = ""
+    duration_minutes: int = 15
+    style: str = "Third-Person POV (He / She Storyteller)"
+    language: str = "English"
+    sample_style: str = ""
+    include_seo: bool = True
 
 
 class SettingsUpdate(BaseModel):
@@ -160,6 +185,122 @@ async def generate_manhwa_script(req: ManhwaScriptRequest) -> dict[str, Any]:
     title = f"Manhwa: {req.manhwa_name.strip()}"[:90]
     record = save_project("manhwa_script", title, result)
     return record
+
+
+@app.post("/api/manhwa/smooth")
+async def smooth_manhwa_script(req: ManhwaSmoothRequest) -> dict[str, Any]:
+    if not req.raw_script.strip():
+        raise HTTPException(status_code=400, detail="Please provide a script to smooth.")
+
+    client = LocalLLMClient(load_settings())
+    try:
+        return await smooth_manhwa_narration(
+            client,
+            raw_script=req.raw_script,
+            style=req.style,
+            language=req.language,
+        )
+    except LocalLLMError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Smooth flow rewrite failed: {exc}") from exc
+
+
+@app.post("/api/webnovel/stream")
+async def stream_web_novel(req: WebNovelRequest) -> StreamingResponse:
+    if not req.novel_name.strip():
+        raise HTTPException(status_code=400, detail="Please enter a web novel name.")
+
+    def sse(event: str, data: dict[str, Any]) -> str:
+        return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+
+    async def generator():
+        client = LocalLLMClient(load_settings())
+        try:
+            yield sse("status", {"message": f"Planning {req.duration_minutes}-minute arc for {req.novel_name}..."})
+            plan = await plan_web_novel_outline(
+                client,
+                novel_name=req.novel_name.strip(),
+                focus_arc=req.focus_arc.strip(),
+                duration_minutes=req.duration_minutes,
+                style=req.style,
+                language=req.language,
+                sample_style=req.sample_style.strip(),
+            )
+            yield sse("plan", plan)
+
+            model = plan["model_used"]
+            completed_chapters: list[dict[str, Any]] = []
+            prev_tail = ""
+
+            for ch in plan["chapters"]:
+                yield sse("chapter_start", {
+                    "number": ch["number"],
+                    "total": plan["chapter_count"],
+                    "title": ch["title"],
+                })
+                written = await write_web_novel_chapter(
+                    client,
+                    model=model,
+                    novel_name=req.novel_name.strip(),
+                    style=req.style,
+                    language=req.language,
+                    sample_style=req.sample_style.strip(),
+                    chapter=ch,
+                    total_chapters=plan["chapter_count"],
+                    target_words=plan["words_per_chapter"],
+                    video_hook=plan["video_hook"],
+                    previous_tail=prev_tail,
+                )
+                completed_chapters.append(written)
+                prev_tail = written["text"][-700:]
+                yield sse("chapter_done", written)
+
+            youtube_seo = None
+            if req.include_seo:
+                yield sse("status", {"message": "Generating YouTube SEO & timestamped chapters..."})
+                try:
+                    youtube_seo = await generate_web_novel_seo(
+                        client,
+                        model=model,
+                        novel_name=req.novel_name.strip(),
+                        duration_minutes=req.duration_minutes,
+                        premise=plan["premise"],
+                        chapters=completed_chapters,
+                    )
+                    yield sse("seo_done", youtube_seo)
+                except Exception as exc:
+                    yield sse("status", {"message": f"YT SEO skipped: {exc}"})
+
+            full_script = "\n\n".join(c["text"] for c in completed_chapters if c.get("text"))
+            total_words = sum(c.get("word_count", 0) for c in completed_chapters)
+            payload = {
+                "model_used": model,
+                "novel_name": req.novel_name.strip(),
+                "duration_minutes": req.duration_minutes,
+                "total_target_words": plan["total_target_words"],
+                "total_words": total_words,
+                "estimated_read_time_sec": max(1, int(round(total_words / 2.42))),
+                "premise": plan["premise"],
+                "video_hook": plan["video_hook"],
+                "style": req.style,
+                "language": req.language,
+                "chapters": completed_chapters,
+                "full_script": full_script,
+                "youtube_seo": youtube_seo,
+            }
+            record = save_project("web_novel", f"Novel ({req.duration_minutes}m): {req.novel_name.strip()}"[:90], payload)
+            yield sse("done", record)
+        except LocalLLMError as exc:
+            yield sse("error", {"detail": str(exc)})
+        except Exception as exc:
+            yield sse("error", {"detail": f"Web novel generation failed: {exc}"})
+
+    return StreamingResponse(
+        generator(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 @app.post("/api/videos/analyze")

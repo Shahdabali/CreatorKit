@@ -63,6 +63,10 @@ def _build_preview(rec: dict[str, Any]) -> str:
         angle = data.get("viral_angle", "")
         parts = [p for p in (angle, style) if p]
         return " • ".join(parts) if parts else "Manhwa panel edit script"
+    if rec.get("type") == "web_novel":
+        mins = data.get("duration_minutes", "")
+        wc = data.get("total_words", 0)
+        return f"{mins} min • {wc} words" if mins else "Web novel narration"
     if rec.get("type") == "video_analysis":
         meta = data.get("metadata") or {}
         dur = meta.get("duration_formatted", "")
