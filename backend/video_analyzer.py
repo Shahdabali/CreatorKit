@@ -167,6 +167,14 @@ def compute_silence_metrics(wav_path: Path, frame_ms: int = 100, silence_rms: fl
         return {"silence_ratio_pct": 0.0, "longest_pause_seconds": 0.0, "active_speech_ratio_pct": 100.0}
 
 
+def _load_wav_float32(wav_path: Path) -> np.ndarray:
+    """Load 16kHz mono PCM16 WAV into float32 numpy array (bypasses PyAV version mismatches)."""
+    with wave.open(str(wav_path), "rb") as wf:
+        raw = wf.readframes(wf.getnframes())
+    samples = np.frombuffer(raw, dtype=np.int16).astype(np.float32) / 32768.0
+    return samples
+
+
 def transcribe_audio_local(wav_path: Path, model_size: str = "base") -> dict[str, Any]:
     from faster_whisper import WhisperModel
 
@@ -175,7 +183,8 @@ def transcribe_audio_local(wav_path: Path, model_size: str = "base") -> dict[str
         _WHISPER_CACHE[size] = WhisperModel(size, device="cpu", compute_type="int8")
 
     model = _WHISPER_CACHE[size]
-    segments_iter, info = model.transcribe(str(wav_path), beam_size=3, vad_filter=True)
+    audio_arr = _load_wav_float32(wav_path)
+    segments_iter, info = model.transcribe(audio_arr, beam_size=3, vad_filter=True)
 
     segments: list[dict[str, Any]] = []
     full_parts: list[str] = []

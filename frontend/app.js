@@ -8,6 +8,7 @@
     libraryFilter: "all",
     status: null,
     wnAbort: null,
+    botHistory: [],
   };
 
   // Helpers
@@ -93,6 +94,7 @@
     if (btn) btn.classList.add("active");
     if (viewId === "library-view") loadLibrary();
     if (viewId === "settings-view") refreshStatus();
+    if (viewId === "bot-view") syncBotContextLabel();
   }
 
   // Navigation
@@ -364,6 +366,41 @@
     URL.revokeObjectURL(url);
   });
 
+  function renderVoAuditCard(elId, audit) {
+    const el = $(elId);
+    if (!el || !audit || !audit.word_count) {
+      if (el) el.classList.add("hidden");
+      return;
+    }
+    const cls = audit.vo_score >= 85 ? "good" : audit.vo_score >= 65 ? "warn" : "bad";
+    const tipsHtml = (audit.tips || []).map((t) => `<li>${esc(t)}</li>`).join("");
+    el.innerHTML = `
+      <div class="vo-audit-top">
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span class="vo-verdict ${cls}">${esc(audit.verdict)} (${esc(audit.vo_score)}/100)</span>
+        </div>
+        <span class="vo-audit-stats">Quotes: ${esc(audit.dialogue_quotes)} • Novel words: ${esc((audit.novel_words_found || []).length)} • Avg: ${esc(audit.avg_words_per_sentence)}w/sent</span>
+      </div>
+      ${tipsHtml ? `<ul class="vo-audit-tips">${tipsHtml}</ul>` : ""}
+    `;
+    el.classList.remove("hidden");
+  }
+
+  function clientQuickCaptions(text, wordsPerLine = 5) {
+    const words = String(text || "").replace(/\s+/g, " ").trim().split(" ").filter(Boolean);
+    const lines = [];
+    let chunk = [];
+    for (const w of words) {
+      chunk.push(w);
+      if (chunk.length >= wordsPerLine || (chunk.length >= 3 && /[.!?,]$/.test(w))) {
+        lines.push(chunk.join(" "));
+        chunk = [];
+      }
+    }
+    if (chunk.length) lines.push(chunk.join(" "));
+    return lines.join("\n");
+  }
+
   // MANHWA SCRIPTS
   document.querySelectorAll("#manhwa-chips .chip").forEach((chip) => {
     chip.addEventListener("click", () => {
@@ -470,6 +507,7 @@
     }
 
     // Full Clean VO & Script Variants (duration-matched)
+    renderVoAuditCard("manhwa-vo-audit-card", d.vo_audit);
     const variants = (d.script_variants && d.script_variants.length)
       ? d.script_variants
       : (d.clean_vo_script ? [{
@@ -605,13 +643,20 @@
         d.script_variants[state.activeManhwaVariantIndex || 0].word_count = data.word_count;
         d.script_variants[state.activeManhwaVariantIndex || 0].estimated_read_time_sec = data.estimated_read_time_sec;
       }
-      toast("Flow smoothed into continuous narration!");
+      if (data.vo_audit) renderVoAuditCard("manhwa-vo-audit-card", data.vo_audit);
+      toast("Converted to smooth video voiceover!");
     } catch (err) {
       toast(err.message);
     } finally {
       btn.disabled = false;
       btn.innerHTML = orig;
     }
+  });
+
+  $("btn-copy-mw-captions").addEventListener("click", () => {
+    const vo = $("manhwa-clean-vo").textContent || "";
+    if (!vo) return;
+    copyText(clientQuickCaptions(vo, 5), "Subtitle lines copied for CapCut!");
   });
 
   $("btn-copy-active-variant").addEventListener("click", () => {
@@ -744,6 +789,7 @@
     renderWebNovelMetrics(chapters.length, chapters.length, d.total_words || 0, d.total_target_words || 0, d.model_used);
     $("wn-chapters-list").innerHTML = chapters.map(renderWebNovelChapterCard).join("");
     $("wn-full-text").textContent = d.full_script || chapters.map((c) => c.text).join("\n\n");
+    renderVoAuditCard("wn-vo-audit-card", d.vo_audit);
     renderWebNovelSeo(d.youtube_seo);
   }
 
@@ -799,6 +845,7 @@
           style: $("wn-style").value,
           language: $("wn-lang").value,
           sample_style: $("wn-sample").value.trim(),
+          target_wpm: Number($("wn-wpm").value || 150),
           include_seo: $("wn-include-seo").checked,
         }),
       });
@@ -880,6 +927,46 @@
     if (txt) copyText(txt, "Full narration script copied!");
   });
 
+  $("btn-copy-wn-full-inline").addEventListener("click", () => {
+    const txt = $("wn-full-text").textContent || "";
+    if (txt) copyText(txt, "Full VO copied!");
+  });
+
+  $("btn-copy-wn-captions").addEventListener("click", () => {
+    const txt = $("wn-full-text").textContent || "";
+    if (txt) copyText(clientQuickCaptions(txt, 5), "Subtitle lines copied for CapCut!");
+  });
+
+  $("btn-wn-fix-vo").addEventListener("click", async () => {
+    const raw = ($("wn-full-text").textContent || "").trim();
+    if (!raw) return;
+    const btn = $("btn-wn-fix-vo");
+    const orig = btn.innerHTML;
+    btn.disabled = true;
+    btn.textContent = "Converting...";
+    try {
+      const res = await fetch("/api/manhwa/smooth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          raw_script: raw.slice(0, 6000),
+          style: $("wn-style").value,
+          language: $("wn-lang").value,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || "Conversion failed.");
+      $("wn-full-text").textContent = data.smoothed_script || raw;
+      renderVoAuditCard("wn-vo-audit-card", data.vo_audit);
+      toast("Converted into clean video voiceover!");
+    } catch (err) {
+      toast(err.message);
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = orig;
+    }
+  });
+
   $("btn-export-wn-txt").addEventListener("click", () => {
     const txt = $("wn-full-text").textContent || "";
     if (!txt) return;
@@ -907,6 +994,138 @@
     a.download = `${name}_narration.md`;
     a.click();
     URL.revokeObjectURL(url);
+  });
+
+  // MANHWA AI BOT CO-PILOT
+  function getActiveBotContext() {
+    if (!$("bot-use-context").checked) return null;
+    const mw = state.currentManhwaRecord?.data;
+    if (mw && mw.manhwa_name) {
+      const variants = mw.script_variants || [];
+      const activeVo = variants[state.activeManhwaVariantIndex || 0]?.script || mw.clean_vo_script || "";
+      return {
+        manhwa_name: mw.manhwa_name,
+        style: mw.input?.style || "",
+        premise: mw.premise_summary || "",
+        script: activeVo,
+      };
+    }
+    const wn = state.currentWebNovelRecord?.data;
+    if (wn && wn.novel_name) {
+      return {
+        manhwa_name: wn.novel_name,
+        style: wn.style || "",
+        premise: wn.premise || "",
+        script: (wn.full_script || "").slice(0, 2200),
+      };
+    }
+    return null;
+  }
+
+  function syncBotContextLabel() {
+    const lbl = $("bot-context-label");
+    if (!lbl) return;
+    const mw = state.currentManhwaRecord?.data;
+    const wn = state.currentWebNovelRecord?.data;
+    if (mw && mw.manhwa_name) {
+      lbl.innerHTML = `Attached script context: <strong>${esc(mw.manhwa_name)}</strong> (Manhwa)`;
+    } else if (wn && wn.novel_name) {
+      lbl.innerHTML = `Attached script context: <strong>${esc(wn.novel_name)}</strong> (Web Novel)`;
+    } else {
+      lbl.textContent = "Attach active Manhwa script context (none loaded yet — still works for any question!)";
+    }
+  }
+
+  function formatBotText(text) {
+    return esc(text)
+      .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+      .replace(/`([^`]+)`/g, "<code>$1</code>");
+  }
+
+  function appendBotMessage(role, text, modelName = "") {
+    const box = $("bot-messages");
+    const div = document.createElement("div");
+    div.className = `bot-msg ${role}`;
+    const safeCopy = JSON.stringify(text).replace(/"/g, "&quot;");
+    const metaLabel = role === "user" ? "You" : `🤖 CreatorKit Bot${modelName ? ` • ${esc(modelName)}` : ""}`;
+    div.innerHTML = `
+      <div class="bot-msg-meta">
+        <span>${metaLabel}</span>
+        ${role === "assistant" ? `<button type="button" class="btn btn-ghost btn-xs" onclick="window.__copyStr(${safeCopy})">Copy</button>` : ""}
+      </div>
+      <div class="bot-msg-body">${formatBotText(text)}</div>
+    `;
+    box.appendChild(div);
+    box.scrollTop = box.scrollHeight;
+  }
+
+  async function sendBotMessage(overrideText = null) {
+    const input = $("bot-input");
+    const text = (overrideText !== null ? overrideText : input.value).trim();
+    if (!text) return;
+    if (overrideText === null) input.value = "";
+
+    appendBotMessage("user", text);
+    state.botHistory.push({ role: "user", content: text });
+
+    const sendBtn = $("btn-bot-send");
+    sendBtn.disabled = true;
+
+    const typing = document.createElement("div");
+    typing.className = "bot-msg assistant";
+    typing.innerHTML = `<div class="bot-msg-meta"><span>🤖 CreatorKit Bot</span></div><div class="bot-typing"><span></span><span></span><span></span></div>`;
+    $("bot-messages").appendChild(typing);
+    $("bot-messages").scrollTop = $("bot-messages").scrollHeight;
+
+    try {
+      const res = await fetch("/api/assistant/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          messages: state.botHistory,
+          context: getActiveBotContext(),
+        }),
+      });
+      const data = await res.json();
+      typing.remove();
+      if (!res.ok) throw new Error(data.detail || "Bot request failed.");
+      const reply = data.reply || "No response received.";
+      state.botHistory.push({ role: "assistant", content: reply });
+      appendBotMessage("assistant", reply, data.model_used || "");
+    } catch (err) {
+      typing.remove();
+      appendBotMessage("assistant", `Error: ${err.message}`);
+    } finally {
+      sendBtn.disabled = false;
+      input.focus();
+    }
+  }
+
+  $("btn-bot-send").addEventListener("click", () => sendBotMessage());
+  $("bot-input").addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      sendBotMessage();
+    }
+  });
+  document.querySelectorAll("#bot-quick-chips .chip").forEach((chip) => {
+    chip.addEventListener("click", () => sendBotMessage(chip.dataset.prompt));
+  });
+  $("btn-bot-clear").addEventListener("click", () => {
+    state.botHistory = [];
+    $("bot-messages").innerHTML = `
+      <div class="bot-msg assistant">
+        <div class="bot-msg-meta"><span>🤖 CreatorKit Bot</span></div>
+        <div class="bot-msg-body">Chat cleared! Ask me anything about panels, SFX, transitions, hooks, thumbnails, SEO, or similar manhwa.</div>
+      </div>`;
+    toast("Chat cleared");
+  });
+  $("btn-ask-bot-from-mw").addEventListener("click", () => {
+    switchView("bot-view");
+    syncBotContextLabel();
+    const name = state.currentManhwaRecord?.data?.manhwa_name || "this manhwa";
+    $("bot-input").focus();
+    toast(`${name} loaded into AI Bot!`);
   });
 
   // VIDEO ANALYZER

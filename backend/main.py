@@ -14,8 +14,11 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from backend.agents import (
+    analyze_voiceover_script,
     generate_web_novel_seo,
+    make_caption_chunks,
     plan_web_novel_outline,
+    run_manhwa_assistant_chat,
     run_manhwa_script_pipeline,
     run_script_pipeline,
     run_video_seo_pipeline,
@@ -78,8 +81,8 @@ class ManhwaScriptRequest(BaseModel):
     manhwa_name: str
     focus_arc: str = ""
     platform: str = "YouTube Shorts / Reels (Panel Edit)"
-    duration: str = "45–60 seconds"
-    style: str = "Our Boy Recap Narrator (Signature Style)"
+    duration: str = "20–30 seconds"
+    style: str = "Red Spine Clean VO (Your Real Videos)"
     language: str = "English"
     sample_style: str = ""
     use_multi_agent: bool = True
@@ -96,10 +99,21 @@ class WebNovelRequest(BaseModel):
     novel_name: str
     focus_arc: str = ""
     duration_minutes: int = 15
-    style: str = "Third-Person POV (He / She Storyteller)"
+    style: str = "Our Boy Recap Narrator (Signature Style)"
     language: str = "English"
     sample_style: str = ""
+    target_wpm: int = 150
     include_seo: bool = True
+
+
+class VoiceoverAnalyzeRequest(BaseModel):
+    text: str
+    target_wpm: int = 150
+
+
+class AssistantChatRequest(BaseModel):
+    messages: list[dict[str, str]]
+    context: dict[str, Any] | None = None
 
 
 class SettingsUpdate(BaseModel):
@@ -206,6 +220,31 @@ async def smooth_manhwa_script(req: ManhwaSmoothRequest) -> dict[str, Any]:
         raise HTTPException(status_code=500, detail=f"Smooth flow rewrite failed: {exc}") from exc
 
 
+@app.post("/api/voiceover/analyze")
+async def analyze_voiceover_route(req: VoiceoverAnalyzeRequest) -> dict[str, Any]:
+    return {
+        "audit": analyze_voiceover_script(req.text, target_wpm=req.target_wpm),
+        "caption_chunks": make_caption_chunks(req.text, words_per_line=5),
+    }
+
+
+@app.post("/api/assistant/chat")
+async def assistant_chat_route(req: AssistantChatRequest) -> dict[str, Any]:
+    if not req.messages:
+        raise HTTPException(status_code=400, detail="Please send a message.")
+    client = LocalLLMClient(load_settings())
+    try:
+        return await run_manhwa_assistant_chat(
+            client,
+            messages=req.messages,
+            context=req.context,
+        )
+    except LocalLLMError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"AI Bot failed: {exc}") from exc
+
+
 @app.post("/api/webnovel/stream")
 async def stream_web_novel(req: WebNovelRequest) -> StreamingResponse:
     if not req.novel_name.strip():
@@ -226,6 +265,7 @@ async def stream_web_novel(req: WebNovelRequest) -> StreamingResponse:
                 style=req.style,
                 language=req.language,
                 sample_style=req.sample_style.strip(),
+                target_wpm=req.target_wpm,
             )
             yield sse("plan", plan)
 
@@ -251,6 +291,7 @@ async def stream_web_novel(req: WebNovelRequest) -> StreamingResponse:
                     target_words=plan["words_per_chapter"],
                     video_hook=plan["video_hook"],
                     previous_tail=prev_tail,
+                    target_wpm=req.target_wpm,
                 )
                 completed_chapters.append(written)
                 prev_tail = written["text"][-700:]
@@ -274,13 +315,17 @@ async def stream_web_novel(req: WebNovelRequest) -> StreamingResponse:
 
             full_script = "\n\n".join(c["text"] for c in completed_chapters if c.get("text"))
             total_words = sum(c.get("word_count", 0) for c in completed_chapters)
+            vo_audit = analyze_voiceover_script(full_script, target_wpm=req.target_wpm)
             payload = {
                 "model_used": model,
                 "novel_name": req.novel_name.strip(),
                 "duration_minutes": req.duration_minutes,
+                "target_wpm": req.target_wpm,
                 "total_target_words": plan["total_target_words"],
                 "total_words": total_words,
-                "estimated_read_time_sec": max(1, int(round(total_words / 2.42))),
+                "estimated_read_time_sec": vo_audit["est_seconds"],
+                "vo_audit": vo_audit,
+                "caption_chunks": make_caption_chunks(full_script, words_per_line=5),
                 "premise": plan["premise"],
                 "video_hook": plan["video_hook"],
                 "style": req.style,

@@ -1,9 +1,133 @@
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any
 
 from backend.llm_client import LocalLLMClient, extract_json_object
+
+VIDEO_VOICEOVER_RULES = """
+STRICT VIDEO VOICEOVER FORMAT (CRITICAL — NEVER WRITE LIKE A NOVEL!):
+- You are writing a spoken YOUTUBE / REELS VIDEO VOICEOVER SCRIPT — NOT a fiction novel, book chapter, or fanfic!
+- NEVER write quoted character dialogue like `"You dare?!" he hissed.` Instead, PARAPHRASE casually like a YouTuber telling the story: `He straight-up laughed and challenged him on the spot.`
+- NEVER write novel-style literary fluff like: "the wind howled", "silver moonlight spilled", "his heart pounded in his chest", "a shiver ran down his spine", "he clenched his fists until his knuckles turned white", "eyes widened in disbelief", "whispered softly", "crimson aura danced".
+- NEVER slow down to describe room decor, eye color, weather, or poetic thoughts.
+- Speak straight into the microphone like a creator explaining what happens next over scrolling panels/visuals:
+  use crisp cause-and-effect narration ("So here's what happened...", "While everyone thought he was done...", "Instead of running away, our guy...", "That's when things went completely sideways...").
+- Every sentence must move the ACTUAL PLOT forward with a concrete action, smart move, twist, number, or payoff.
+- Clean spoken text ONLY — NO quotation marks for dialogue, NO markdown asterisks, NO stage directions, NO scene headings.
+""".strip()
+
+NOVEL_TELL_WORDS = (
+    "whispered", "murmured", "hissed", "shivered", "shiver", "knuckles", "moonlight",
+    "shadows danced", "heart pounded", "eyes widened", "gasp", "gasped", "trembled",
+    "crimson", "flickered", "echoed through", "swallowed hard", "breath hitched",
+    "glared", "scoffed", "smirked", "sneered", "chuckled softly", "muttered",
+)
+
+
+def analyze_voiceover_script(text: str, target_wpm: int = 150) -> dict[str, Any]:
+    """Fast local heuristic audit checking if a script reads like a real VIDEO VOICEOVER vs a novel."""
+    clean = (text or "").strip()
+    if not clean:
+        return {
+            "vo_score": 0,
+            "verdict": "Empty",
+            "word_count": 0,
+            "est_seconds": 0,
+            "sentence_count": 0,
+            "avg_words_per_sentence": 0.0,
+            "dialogue_quotes": 0,
+            "novel_words_found": [],
+            "choppy_fragments": 0,
+            "tips": [],
+        }
+
+    words = clean.split()
+    wc = len(words)
+    sentences = [s.strip() for s in re.split(r"(?<=[.!?])\s+", clean) if s.strip()]
+    sc = max(1, len(sentences))
+    avg_len = round(wc / sc, 1)
+    est_seconds = max(1, int(round(wc / max(1.0, target_wpm / 60.0))))
+
+    # Detect dialogue quotes ("..." or “...”)
+    quote_matches = re.findall(r'["“][^"”]{3,}["”]', clean)
+    dialogue_count = len(quote_matches)
+
+    low = clean.lower()
+    novel_found = [w for w in NOVEL_TELL_WORDS if w in low]
+
+    # Choppy 1–5 word fragments
+    choppy = sum(1 for s in sentences if len(s.split()) <= 5)
+    choppy_ratio = choppy / sc
+
+    score = 96
+    tips: list[str] = []
+
+    if dialogue_count >= 2:
+        score -= min(28, dialogue_count * 7)
+        tips.append(f"Found {dialogue_count} quoted dialogue lines — paraphrase them like a narrator for better VO pacing.")
+    elif dialogue_count == 1:
+        score -= 5
+        tips.append("1 quoted line detected — usually smoother if paraphrased.")
+
+    if novel_found:
+        score -= min(24, len(novel_found) * 6)
+        tips.append(f"Novel-style words spotted ({', '.join(novel_found[:4])}). Click 'Convert to VO' to tighten.")
+
+    if choppy_ratio > 0.30 and sc >= 4:
+        score -= 16
+        tips.append(f"{choppy} very short fragments detected — merge them with smooth bridges for flowing narration.")
+
+    if avg_len > 28:
+        score -= 10
+        tips.append(f"Long average sentence ({avg_len}w) — split slightly so it's easier to read aloud in one breath.")
+    elif avg_len < 8 and sc >= 4:
+        score -= 10
+        tips.append(f"Short choppy cadence ({avg_len}w/sentence) — connect consecutive actions smoothly.")
+
+    score = max(18, min(100, int(round(score))))
+    if score >= 85:
+        verdict = "Voiceover-Ready"
+    elif dialogue_count >= 2 or len(novel_found) >= 3:
+        verdict = "Reads Like a Novel"
+    elif choppy_ratio > 0.30:
+        verdict = "Too Choppy"
+    else:
+        verdict = "Needs Light Polish"
+
+    if not tips:
+        tips.append("Clean, punchy spoken flow — ready for mic or TTS!")
+
+    return {
+        "vo_score": score,
+        "verdict": verdict,
+        "word_count": wc,
+        "est_seconds": est_seconds,
+        "sentence_count": len(sentences),
+        "avg_words_per_sentence": avg_len,
+        "dialogue_quotes": dialogue_count,
+        "novel_words_found": novel_found[:6],
+        "choppy_fragments": choppy,
+        "tips": tips,
+    }
+
+
+def make_caption_chunks(text: str, words_per_line: int = 5) -> str:
+    """Split a voiceover script into punchy 4-6 word lines for CapCut / Premiere auto-style subtitles."""
+    words = re.sub(r"\s+", " ", (text or "").strip()).split()
+    if not words:
+        return ""
+    lines: list[str] = []
+    chunk: list[str] = []
+    for w in words:
+        chunk.append(w)
+        if len(chunk) >= words_per_line or (len(chunk) >= 3 and w.endswith((".", "!", "?", ","))):
+            lines.append(" ".join(chunk))
+            chunk = []
+    if chunk:
+        lines.append(" ".join(chunk))
+    return "\n".join(lines)
 
 ANTI_SLOP_RULES = """
 STRICT HUMANIZATION & HIGH-RETENTION RULES:
@@ -405,19 +529,19 @@ Return ONLY valid JSON:
 
 
 def _manhwa_word_budget(duration: str) -> tuple[int, int]:
-    """Return realistic spoken word count range (~2.5 words/sec) for a manhwa edit duration."""
+    """Return realistic spoken word count range tuned to creator's ~180 WPM voiceover pace."""
     d = (duration or "").lower()
     if "20" in d and "30" in d:
-        return (55, 80)
+        return (70, 86)
     if "30" in d and "45" in d:
-        return (80, 115)
+        return (90, 128)
     if "45" in d and "60" in d:
-        return (115, 155)
+        return (128, 172)
     if "60" in d and "90" in d:
-        return (155, 230)
+        return (172, 245)
     if "2" in d and "3" in d:
-        return (300, 450)
-    return (110, 155)
+        return (330, 480)
+    return (120, 168)
 
 
 CONTINUOUS_FLOW_RULE = """
@@ -435,20 +559,40 @@ HOW TO ENFORCE CONTINUOUS FLOW:
 
 
 USER_NARRATION_REFERENCE = """
-GOLD-STANDARD CREATOR STYLE EXAMPLE (match this EXACT continuous plot-explaining flow, playful "Our boy / our guy" tone, smooth connected sentences, and zero-fluff pacing — do NOT copy its plot):
-"Our boy shocked everyone by offering a huge bundle of money to a ghost baddie just to meet her boss. When the boss finally arrived, our guy casually asked how much he wanted for his cafeteria. The ghost demanded 7 million Ghost Coins, but our guy simply paid 8 million and secured the deal! As the new boss, he ended the bizarre mission at 12:30 so visitors could leave safely. He even cleared six months of unpaid wages and promised timely salaries, instantly turning the doubtful ghosts into loyal employees!"
+CREATOR'S REAL PUBLISHED VIDEO VOICEOVERS (ANALYZED FROM THEIR ACTUAL CHANNEL — MATCH THIS EXACT CLEAN, ZERO-DIALOGUE, HOOK-TO-CLIFFHANGER STYLE! Do NOT copy their plots):
 
-WHAT MAKES THIS STYLE WORK:
-- ALWAYS keep explaining the actual events/story continuously — NEVER stop at a vague teaser or repeat hook hype.
-- Use casual, fun third-person narrator voice ("Our boy...", "our guy...", "he casually...", "simply...", "instantly...").
-- Every single sentence advances the plot with a concrete action, flex, twist, or number — zero filler words, zero poetic fluff.
-- Reads smoothly as ONE punchy, flowing story paragraph (or 2 short paragraphs) over scrolling manhwa panels.
+[GOLD STANDARD #1 — Red Spine | 24.1s | 73 words | 182 WPM]
+"Everyone thinks he's the weakest soldier in the entire squad. When folklore monsters stepped out of myths, humanity built an elite force to wipe them out. They mock him, discredit him, treat him like dead weight. They have no idea what's hiding under his uniform. The hunters are fighting side by side with their worst nightmare. Because the rookie they look down on is a monster himself. Wait until he stops holding back."
+
+[GOLD STANDARD #2 — Vows & Vendettas | 25.7s | 82 words | 191 WPM]
+"When she dreamed her sister would die in a royal marriage, so she stole the wedding herself. The groom? A ruthless knight captain from her family's sworn enemies. Mages and knights were built to kill each other, not exchange vows. She walked down the aisle hiding a dagger behind her smile, and he only signed the contract to fight for his dukedom. Every dinner is a duel. Every whisper is a threat. Wait until this fake marriage starts feeling dangerously real."
+
+[GOLD STANDARD #3 — On Your Knees | 29.1s | 81 words | 167 WPM]
+"Everyone dreams of punching their boss, so she made the war hero Duke beg on his knees. He was her absolute nightmare, endless inspections, brutal orders, zero mercy. Then the king ordered him into a royal marriage he desperately hated. His genius excuse, claiming his furious lieutenant was secretly his lover. Big mistake, he just handed her all the leverage. Now the coldest Duke in the Empire obeys every word she says."
+
+[GOLD STANDARD #4 — Solo Swordmaster | 24.4s | 74 words | 182 WPM]
+"Even after winning, our guy sensed something was terribly wrong. While the crowd celebrated, he noticed a masked figure quietly slipping away. Something about him felt suspicious, so our guy decided to follow. The figure led him straight to a hidden chamber where he discovered a diary revealing the shocking truth. His enemy had orchestrated everything from the beginning. Little did he know, this discovery was only the beginning of an even bigger revelation."
+
+EXACT FORMULA TO COPY EVERY TIME:
+1. Sentence 1 — INSTANT HOOK: drop the viewer straight into the irony, status gap, or wild move (NO greetings, NO "In this manhwa...").
+2. Sentence 2 — 1-LINE WORLD / STAKES: crisp premise in one plain spoken sentence.
+3. Sentences 3–4 — CONFLICT / CONTRAST: show how others underestimate them or the impossible trap they're in.
+4. Sentences 5–6 — HIDDEN TRUTH / TWIST REVEAL: flip the power dynamic with punchy irony.
+5. Final Sentence — CLIFFHANGER CLOSER: "Wait until..." / "Now..." / "Little did they know..." that makes viewers read/watch immediately.
+
+ZERO-TOLERANCE RULES:
+- NO dialogue lines, NO quotation marks, NO character back-and-forth, NO novel fluff!
+- Clean, razor-sharp, spoken voiceover ONLY — ready to record at ~180 WPM with zero dead air.
 """.strip()
 
 
 NARRATION_STYLE_GUIDES: dict[str, str] = {
+    "Red Spine Clean VO (Your Real Videos)": (
+        "STYLE: 'Red Spine' Clean Trailer-Recap Voiceover (Creator's REAL Video Style).\n"
+        + USER_NARRATION_REFERENCE
+    ),
     "Our Boy Recap Narrator (Signature Style)": (
-        "STYLE: 'Our Boy' Continuous Recap (Creator's Signature Style).\n"
+        "STYLE: 'Our Boy' Continuous Recap (Casual Playful Third-Person).\n"
         + USER_NARRATION_REFERENCE
     ),
     "Mystery & Twist Narrator": (
@@ -529,7 +673,9 @@ def _get_narration_guide(style: str, sample_style: str) -> str:
             return NARRATION_STYLE_GUIDES["Second-Person POV (Imagine You)"]
         if "third" in low or "he / she" in low:
             return NARRATION_STYLE_GUIDES["Third-Person POV (He / She Storyteller)"]
-    return NARRATION_STYLE_GUIDES["Our Boy Recap Narrator (Signature Style)"]
+    if "red spine" in low or "real video" in low:
+        return NARRATION_STYLE_GUIDES["Red Spine Clean VO (Your Real Videos)"]
+    return NARRATION_STYLE_GUIDES["Red Spine Clean VO (Your Real Videos)"]
 
 
 async def run_manhwa_script_pipeline(
@@ -540,7 +686,7 @@ async def run_manhwa_script_pipeline(
     focus_arc = payload.get("focus_arc", "").strip()
     platform = payload.get("platform", "YouTube Shorts / Reels (Panel Edit)").strip()
     duration = payload.get("duration", "45–60 seconds").strip()
-    style = payload.get("style", "Our Boy Recap Narrator (Signature Style)").strip()
+    style = payload.get("style", "Red Spine Clean VO (Your Real Videos)").strip()
     language = payload.get("language", "English").strip()
     sample_style = payload.get("sample_style", "").strip()
     use_multi_agent = bool(payload.get("use_multi_agent", True))
@@ -611,6 +757,7 @@ Return ONLY valid JSON:
     # AGENT 2: Manhwa Narration Scriptwriter
     writer_sys = f"""You are a top Manhwa Panel Video NARRATOR who EXPLAINS the actual story smoothly, continuously, and entertainingly from beginning to end.
 {ANTI_SLOP_RULES}
+{VIDEO_VOICEOVER_RULES}
 {CONTINUOUS_FLOW_RULE}
 {style_mirror_block}
 NARRATION CRAFT RULES:
@@ -863,6 +1010,8 @@ Return ONLY valid JSON:
         })
 
     word_count = len(clean_vo.split()) if clean_vo else 0
+    vo_audit = analyze_voiceover_script(clean_vo, target_wpm=155)
+    caption_chunks = make_caption_chunks(clean_vo, words_per_line=5)
 
     return {
         "model_used": model_used,
@@ -875,6 +1024,8 @@ Return ONLY valid JSON:
         "hooks": hooks_list,
         "beats": script_data.get("beats", []),
         "clean_vo_script": clean_vo,
+        "caption_chunks": caption_chunks,
+        "vo_audit": vo_audit,
         "script_variants": script_variants,
         "loop_line": script_data.get("loop_line", ""),
         "titles": script_data.get("titles", []),
@@ -900,22 +1051,24 @@ async def smooth_manhwa_narration(
     model_used = await client.resolve_model()
     guide = _get_narration_guide(style, "")
     sys_prompt = f"""You are a Manhwa Narration Flow Editor.
-Your ONLY job is to take a choppy or fragmented draft script and rewrite it into ONE smooth, continuous, connected storytelling paragraph (or 2 short paragraphs) while keeping ALL the original plot events and facts intact.
+Your ONLY job is to take a choppy, fragmented, or novel-style draft script and rewrite it into ONE smooth, continuous, spoken VIDEO VOICEOVER paragraph (or 2 short paragraphs) while keeping ALL the original plot events and facts intact.
+{VIDEO_VOICEOVER_RULES}
 {CONTINUOUS_FLOW_RULE}
 {guide}
 {ANTI_SLOP_RULES}
 RULES:
 - Language: {language}.
 - Keep every plot detail from the input — do NOT invent random new scenes.
+- Remove ALL quoted character dialogue and literary novel descriptions (moonlight, whispered, clenched fists, etc.) and paraphrase them naturally like a YouTuber narrating.
 - Eliminate ALL choppy 2–5 word fragments and merge them smoothly with natural transitions ("Even after...", "While...", "so...", "..., where he discovered...", "Little did he know,...").
 - End with a punchy, smooth closing line.
-- Return ONLY the fixed continuous script text (no intro, no quotes, no JSON)."""
+- Return ONLY the fixed continuous voiceover text (no intro, no quotes, no JSON)."""
 
     fixed = await client.chat(
         sys_prompt,
-        f"Rewrite this choppy draft into smooth continuous narration:\n\n{raw_script.strip()}",
+        f"Convert this draft into smooth continuous VIDEO VOICEOVER narration (NOT novel prose):\n\n{raw_script.strip()}",
         model=model_used,
-        temperature=0.65,
+        temperature=0.62,
     )
     fixed_clean = fixed.strip().strip('"').strip()
     wc = len(fixed_clean.split())
@@ -925,6 +1078,8 @@ RULES:
         "smoothed_script": fixed_clean,
         "word_count": wc,
         "estimated_read_time_sec": max(1, int(round(wc / 2.5))) if wc else 0,
+        "vo_audit": analyze_voiceover_script(fixed_clean, target_wpm=155),
+        "caption_chunks": make_caption_chunks(fixed_clean, words_per_line=5),
     }
 
 
@@ -949,15 +1104,16 @@ def _fmt_mmss(total_seconds: int) -> str:
     return f"{m:02d}:{s:02d}"
 
 
-def get_web_novel_plan_spec(duration_minutes: int) -> tuple[int, int, int]:
-    """Return (chapter_count, target_words_per_chapter, total_target_words)."""
+def get_web_novel_plan_spec(duration_minutes: int, target_wpm: int = 150) -> tuple[int, int, int]:
+    """Return (chapter_count, target_words_per_segment, total_target_words)."""
     mins = max(5, min(60, int(duration_minutes or 15)))
+    wpm = max(115, min(195, int(target_wpm or 150)))
     if mins in WEB_NOVEL_CHAPTER_COUNTS:
         chapters = WEB_NOVEL_CHAPTER_COUNTS[mins]
     else:
         chapters = max(1, min(12, round(mins / 5)))
-    total_target = mins * 145
-    per_chapter = max(450, min(900, round(total_target / chapters)))
+    total_target = mins * wpm
+    per_chapter = max(450, min(950, round(total_target / chapters)))
     return chapters, per_chapter, total_target
 
 
@@ -970,16 +1126,18 @@ async def plan_web_novel_outline(
     style: str,
     language: str,
     sample_style: str = "",
+    target_wpm: int = 150,
 ) -> dict[str, Any]:
-    chapter_count, words_per_ch, total_target = get_web_novel_plan_spec(duration_minutes)
+    chapter_count, words_per_ch, total_target = get_web_novel_plan_spec(duration_minutes, target_wpm)
     model_used = await client.resolve_model()
     style_guide = _get_narration_guide(style, sample_style)
     sec_per_ch = int(round((duration_minutes * 60) / chapter_count))
 
-    sys_prompt = f"""You are a master Web Novel Video Story Architect who turns epic web novels into binge-worthy {duration_minutes}-minute narrated YouTube videos.
+    sys_prompt = f"""You are a master YouTube Recap & Story-Explanation Video Architect who turns epic web novels into binge-worthy {duration_minutes}-minute VOICEOVER videos (NOT written books!).
 {ANTI_SLOP_RULES}
-Plan EXACTLY {chapter_count} sequential narrative chapters that flow from a killer opening hook all the way to a gripping payoff/cliffhanger.
-Do NOT invent fake chapter numbers from the source novel — name each video section cleanly.
+{VIDEO_VOICEOVER_RULES}
+Plan EXACTLY {chapter_count} sequential VIDEO RECAP SEGMENTS that flow from a killer opening hook all the way to a gripping payoff/cliffhanger.
+Do NOT invent fake chapter numbers from the source novel — name each video segment cleanly.
 Return ONLY valid JSON:
 {{
   "video_hook": "strong opening 1-2 sentence hook for the very start of the video",
@@ -1047,6 +1205,7 @@ async def write_web_novel_chapter(
     target_words: int,
     video_hook: str,
     previous_tail: str = "",
+    target_wpm: int = 150,
 ) -> dict[str, Any]:
     style_guide = _get_narration_guide(style, sample_style)
     ch_num = chapter["number"]
@@ -1054,44 +1213,47 @@ async def write_web_novel_chapter(
     is_last = ch_num == total_chapters
 
     opening_rule = (
-        f'- Start immediately with the gripping opening hook: "{video_hook}" (if it sounds natural, polish its flow).'
+        f'- Start immediately with the gripping opening hook spoken straight to viewers: "{video_hook}" (keep it natural and punchy).'
         if is_first and video_hook
-        else "- Continue SEAMLESSLY right from where the previous part ended. Do NOT re-introduce the story, do NOT say 'In part 2' or 'Previously'."
+        else "- Continue SEAMLESSLY right from where the previous segment ended. Do NOT re-introduce the story, do NOT say 'In part 2' or 'Previously'."
     )
     ending_rule = (
-        "- End with a deeply satisfying payoff + a subtle human closing line inviting viewers to subscribe or share their favorite moment."
+        "- End with a sharp payoff + a casual human line inviting viewers to subscribe or drop their thoughts in the comments."
         if is_last
-        else f"- End on a smooth forward momentum line that bridges naturally into the next part ({chapter.get('transition_out', '')})."
+        else f"- End on a smooth forward momentum line that keeps viewers watching into the next event ({chapter.get('transition_out', '')})."
     )
 
-    sys_prompt = f"""You are a master Web Novel NARRATOR writing Part {ch_num} of {total_chapters} for a long-form narrated YouTube video about {novel_name}.
+    sys_prompt = f"""You are a viral YouTube VIDEO VOICEOVER NARRATOR recording Segment {ch_num} of {total_chapters} explaining the story of {novel_name}.
+You are speaking INTO A MICROPHONE to viewers — you are NOT writing a novel or book chapter!
+{VIDEO_VOICEOVER_RULES}
 {ANTI_SLOP_RULES}
 {CONTINUOUS_FLOW_RULE}
 {style_guide}
-STRICT WRITING RULES:
+STRICT RECORDING RULES:
 - Language: {language}.
-- Target length: approximately {target_words} spoken words (aim between {int(target_words * 0.85)} and {int(target_words * 1.15)} words). Keep explaining concrete plot events richly — do NOT rush or cut off early!
-- Pure continuous spoken narration ONLY: NO headings, NO "Part {ch_num}:", NO brackets, NO timestamps, NO SFX tags, NO markdown.
-- Format into clean, easy-to-read spoken paragraphs with natural breathing breaks.
+- Target length: approximately {target_words} spoken words (aim between {int(target_words * 0.85)} and {int(target_words * 1.15)} words). Keep explaining concrete story events — never pad with weather/decor/novel descriptions!
+- NO quoted dialogue, NO "he whispered/smirked/glared", NO headings, NO "Part {ch_num}:", NO brackets, NO timestamps, NO SFX tags, NO markdown.
+- Format as clean spoken paragraphs ready to paste straight into ElevenLabs / TTS or read off a teleprompter.
 {opening_rule}
 {ending_rule}"""
 
-    context_block = f"PREVIOUS PART ENDED WITH:\n\"\"\"\n{previous_tail[-550:]}\n\"\"\"\n\n" if previous_tail else ""
+    context_block = f"PREVIOUS VOICEOVER ENDED WITH:\n\"\"\"\n{previous_tail[-550:]}\n\"\"\"\n\n" if previous_tail else ""
     user_prompt = (
         f"{context_block}"
-        f"CURRENT SECTION ({chapter['time_range']}) — {chapter['title']}\n"
-        f"WHAT HAPPENS IN THIS PART:\n{chapter['summary']}\n\n"
-        f"Write the full continuous narration for Part {ch_num} of {total_chapters} now."
+        f"CURRENT VIDEO SEGMENT ({chapter['time_range']}) — {chapter['title']}\n"
+        f"EVENTS TO EXPLAIN LIKE A YOUTUBER:\n{chapter['summary']}\n\n"
+        f"Write the spoken VIDEO VOICEOVER script for Segment {ch_num} of {total_chapters} now. Remember: SPOKEN RECAP VOICEOVER, ZERO NOVEL PROSE, ZERO DIALOGUE QUOTES!"
     )
 
-    text = await client.chat(sys_prompt, user_prompt, model=model, temperature=0.76, timeout=300.0)
+    text = await client.chat(sys_prompt, user_prompt, model=model, temperature=0.72, timeout=300.0)
     cleaned = text.strip()
-    wc = len(cleaned.split())
+    vo_audit = analyze_voiceover_script(cleaned, target_wpm=target_wpm)
     return {
         **chapter,
         "text": cleaned,
-        "word_count": wc,
-        "estimated_read_time_sec": max(1, int(round(wc / 2.42))),
+        "word_count": vo_audit["word_count"],
+        "estimated_read_time_sec": vo_audit["est_seconds"],
+        "vo_audit": vo_audit,
     }
 
 
@@ -1138,3 +1300,76 @@ Return ONLY valid JSON:
     }
     parsed["chapters"] = [{"timestamp": c["timestamp"], "label": c["title"]} for c in chapters]
     return parsed
+
+
+async def run_manhwa_assistant_chat(
+    client: LocalLLMClient,
+    *,
+    messages: list[dict[str, str]],
+    context: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Multi-turn local AI Copilot specialized for manhwa panel videos, edits, scripts, panels, SEO & ideas."""
+    model_used = await client.resolve_model()
+
+    ctx_block = ""
+    if context:
+        name = str(context.get("manhwa_name") or "").strip()
+        style = str(context.get("style") or "").strip()
+        vo = str(context.get("script") or "").strip()
+        premise = str(context.get("premise") or "").strip()
+        parts = []
+        if name:
+            parts.append(f"Active Manhwa: {name}")
+        if style:
+            parts.append(f"Active Narration Style: {style}")
+        if premise:
+            parts.append(f"Premise: {premise}")
+        if vo:
+            parts.append(f"Active Voiceover Script:\n\"\"\"\n{vo[:2200]}\n\"\"\"")
+        if parts:
+            ctx_block = "\n\nCURRENT PROJECT CONTEXT (use this when relevant!):\n" + "\n".join(parts)
+
+    sys_prompt = f"""You are **CreatorKit Manhwa AI Bot** — a sharp, creative co-pilot for a manhwa panel-video creator (YouTube Shorts, Instagram Reels, TikTok, and long-form recaps).
+You help with ANYTHING the creator asks:
+- **Panel Selection & Storyboards**: exact panel types (close-up eyes, silhouette wide shot, split contrast, blood/aura flash, slow vertical pan, impact zoom, whip transition) mapped line-by-line to their script.
+- **Editing, Motion & SFX**: CapCut / After Effects / Premiere cues, speed ramps, shake timing, risers, sub-bass drops, sword unsheathe, glass shatter, phonk beat switches, and color grading vibes.
+- **Hooks & Script Rewrites**: clean, zero-dialogue, Red Spine-style voiceover scripts (~180 WPM, NO quotation marks, NO novel fluff).
+- **Thumbnails, Titles, SEO & Captions**: bold 2-4 word cover text, high-CTR titles, tags, pinned comments, reply bait, and humanized IG captions.
+- **Manhwa Discovery & Series Planning**: similar manhwa with matching tropes, sequel/part-2 ideas, and posting schedules.
+
+{ANTI_SLOP_RULES}
+RESPONSE RULES:
+- Be super practical, concrete, well-structured (short headings + tight bullet points), and immediately usable while editing.
+- Never invent fake chapter numbers unless the creator gave them.
+- Match the creator's clean, punchy energy — zero fluff, zero lectures.{ctx_block}"""
+
+    # Build clean conversation transcript for single unified local chat call (supports multi-turn on any local backend!)
+    trimmed = [m for m in messages[-12:] if isinstance(m, dict) and str(m.get("content") or "").strip()]
+    if not trimmed:
+        return {"reply": "Ask me anything about your manhwa video — panels, SFX, hooks, edits, thumbnails, SEO, or similar manhwa!", "model_used": model_used}
+
+    if len(trimmed) == 1:
+        user_prompt = str(trimmed[0]["content"]).strip()
+    else:
+        history_lines = []
+        for m in trimmed[:-1]:
+            role = "CREATOR" if m.get("role") == "user" else "BOT"
+            history_lines.append(f"{role}: {str(m['content']).strip()}")
+        latest = str(trimmed[-1]["content"]).strip()
+        user_prompt = (
+            "CONVERSATION SO FAR:\n"
+            + "\n\n".join(history_lines)
+            + f"\n\nCREATOR'S NEW MESSAGE:\n{latest}\n\nReply helpfully and concisely as BOT."
+        )
+
+    reply = await client.chat(
+        sys_prompt,
+        user_prompt,
+        model=model_used,
+        temperature=0.72,
+        timeout=240.0,
+    )
+    return {
+        "reply": reply.strip(),
+        "model_used": model_used,
+    }

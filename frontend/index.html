@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>CreatorKit — Local AI Creator Studio</title>
-  <link rel="icon" type="image/png" href="/static/logo-icon.png?v=3.4" />
-  <link rel="stylesheet" href="/static/styles.css?v=3.4" />
+  <link rel="icon" type="image/png" href="/static/logo-icon.png?v=3.8" />
+  <link rel="stylesheet" href="/static/styles.css?v=3.8" />
   <script>
     (function () {
       var t = localStorage.getItem("ck-theme");
@@ -26,7 +26,8 @@
     <!-- Sidebar -->
     <aside class="sidebar">
       <div class="brand">
-        <img src="/static/logo-full.png?v=3.0" alt="CreatorKit" class="brand-logo-img" />
+        <img src="/static/logo-full.png?v=3.8" alt="CreatorKit" class="brand-logo-img brand-logo-light" />
+        <img src="/static/logo-full-dark.png?v=3.8" alt="CreatorKit" class="brand-logo-img brand-logo-dark" />
       </div>
 
       <nav class="nav" aria-label="Primary navigation">
@@ -41,6 +42,10 @@
         <button class="nav-btn" data-view="webnovel-view">
           <span class="nav-icon">&#128218;</span>
           <span>Web Novels</span>
+        </button>
+        <button class="nav-btn" data-view="bot-view">
+          <span class="nav-icon">&#129302;</span>
+          <span>Manhwa AI Bot</span>
         </button>
         <button class="nav-btn" data-view="video-view">
           <span class="nav-icon">&#9654;</span>
@@ -314,9 +319,13 @@
             <div class="field">
               <label for="manhwa-style">Narration Type</label>
               <div class="narration-grid" id="manhwa-narration-grid">
-                <button type="button" class="narration-card active" data-style="Our Boy Recap Narrator (Signature Style)">
+                <button type="button" class="narration-card active" data-style="Red Spine Clean VO (Your Real Videos)">
+                  <span class="nc-title">&#127916; Red Spine Clean VO</span>
+                  <span class="nc-sub">Your exact 24s video style</span>
+                </button>
+                <button type="button" class="narration-card" data-style="Our Boy Recap Narrator (Signature Style)">
                   <span class="nc-title">&#128293; &quot;Our Boy&quot; Recap</span>
-                  <span class="nc-sub">Your fast signature style</span>
+                  <span class="nc-sub">Fast casual plot recap</span>
                 </button>
                 <button type="button" class="narration-card" data-style="Mystery &amp; Twist Narrator">
                   <span class="nc-title">&#128373; Mystery &amp; Twist</span>
@@ -351,16 +360,16 @@
                   <span class="nc-sub">Classic clean storyteller</span>
                 </button>
               </div>
-              <input type="hidden" id="manhwa-style" value="Our Boy Recap Narrator (Signature Style)" />
+              <input type="hidden" id="manhwa-style" value="Red Spine Clean VO (Your Real Videos)" />
             </div>
 
             <div class="row-2">
               <div class="field">
                 <label for="manhwa-duration">Duration</label>
                 <select id="manhwa-duration">
-                  <option value="20–30 seconds">20–30 sec</option>
+                  <option value="20–30 seconds" selected>20–30 sec (70–86w • Your style)</option>
                   <option value="30–45 seconds">30–45 sec</option>
-                  <option value="45–60 seconds" selected>45–60 sec</option>
+                  <option value="45–60 seconds">45–60 sec</option>
                   <option value="60–90 seconds">60–90 sec</option>
                   <option value="2–3 minutes">2–3 min</option>
                 </select>
@@ -432,6 +441,7 @@
                 Panel Edit Script
               </div>
               <div class="output-actions" id="manhwa-actions" style="display:none;">
+                <button class="btn btn-ghost btn-sm" id="btn-ask-bot-from-mw" title="Ask the Manhwa AI Bot for panels, SFX, edits, or rewrites">&#129302; Ask AI Bot</button>
                 <button class="btn btn-ghost btn-sm" id="btn-copy-manhwa-vo">&#128203; Copy VO Only</button>
                 <button class="btn btn-ghost btn-sm" id="btn-export-manhwa">&#8595; Export .md</button>
               </div>
@@ -461,11 +471,13 @@
                   <div class="variant-pills" id="manhwa-variant-pills"></div>
                   <div class="vo-toolbar-actions">
                     <span class="vo-meta-pill" id="manhwa-vo-meta">0 words • 0s</span>
-                    <button class="btn btn-ghost btn-sm" id="btn-smooth-vo" title="Rewrite choppy sentences into smooth continuous narration">&#10024; Fix Flow</button>
+                    <button class="btn btn-ghost btn-sm" id="btn-smooth-vo" title="Convert novel/choppy phrasing into smooth video voiceover">&#127897; Fix VO Flow</button>
+                    <button class="btn btn-ghost btn-sm" id="btn-copy-mw-captions" title="Copy 4-6 word caption lines for CapCut/Premiere">Subtitles</button>
                     <button class="btn btn-primary btn-sm" id="btn-copy-active-variant">&#128203; Copy This VO</button>
                     <button class="btn btn-ghost btn-sm" id="btn-copy-all-variants">Copy All</button>
                   </div>
                 </div>
+                <div id="manhwa-vo-audit-card" class="vo-audit-card hidden"></div>
                 <div class="variant-info hidden" id="manhwa-variant-info"></div>
                 <pre class="script-body vo-clean-box" id="manhwa-clean-vo"></pre>
               </div>
@@ -571,10 +583,10 @@
             </div>
 
             <div class="field">
-              <label for="wn-style">Narration Style</label>
+              <label for="wn-style">Voiceover Style</label>
               <select id="wn-style">
-                <option value="Third-Person POV (He / She Storyteller)" selected>3rd Person Clean Storyteller</option>
-                <option value="Our Boy Recap Narrator (Signature Style)">&quot;Our Boy&quot; Fast Recap (Your Style)</option>
+                <option value="Our Boy Recap Narrator (Signature Style)" selected>&quot;Our Boy&quot; Fast Recap (Video VO Default)</option>
+                <option value="Third-Person POV (He / She Storyteller)">3rd Person Clean Storyteller</option>
                 <option value="Mystery &amp; Twist Narrator">Mystery &amp; Twist</option>
                 <option value="Cold Aura / Badass Narrator">Cold Aura / Badass</option>
                 <option value="Emotional / Heart-Wrenching">Emotional / Dramatic</option>
@@ -582,6 +594,15 @@
                 <option value="Fast Lore &amp; Power Breakdown">Lore &amp; Power Breakdown</option>
                 <option value="First-Person POV (I Am the MC)">1st Person (&quot;I…&quot;)</option>
                 <option value="Second-Person POV (Imagine You)">2nd Person (&quot;You…&quot;)</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="wn-wpm">Speaking Speed (Voiceover Pace)</label>
+              <select id="wn-wpm">
+                <option value="125">Relaxed Narrator (125 WPM)</option>
+                <option value="150" selected>Normal YouTube VO (150 WPM)</option>
+                <option value="170">Fast Recap Energy (170 WPM)</option>
               </select>
             </div>
 
@@ -661,6 +682,14 @@
               </div>
 
               <div class="tab-panel" id="wn-tab-full">
+                <div class="vo-toolbar" style="margin-bottom:10px;">
+                  <div class="vo-toolbar-actions">
+                    <button class="btn btn-ghost btn-sm" id="btn-wn-fix-vo" title="Rewrite any novel-style prose into spoken YouTube voiceover">&#127897; Convert to Video VO</button>
+                    <button class="btn btn-ghost btn-sm" id="btn-copy-wn-captions">Copy Subtitles</button>
+                    <button class="btn btn-primary btn-sm" id="btn-copy-wn-full-inline">&#128203; Copy VO</button>
+                  </div>
+                </div>
+                <div id="wn-vo-audit-card" class="vo-audit-card hidden"></div>
                 <pre class="script-body" id="wn-full-text"></pre>
               </div>
 
@@ -668,6 +697,54 @@
                 <div id="wn-seo-content"><p class="muted">YouTube SEO &amp; timestamped chapters will appear here once all chapters finish.</p></div>
               </div>
             </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- MANHWA AI BOT VIEW -->
+      <section class="view" id="bot-view">
+        <header class="view-header stagger">
+          <div>
+            <div class="eyebrow">Unlimited Local Co-Pilot</div>
+            <h1>Manhwa AI Bot</h1>
+            <p class="subtitle">Ask for <strong>exact panels, SFX &amp; beat drops, zoom/shake edits, colder hooks, thumbnails, similar manhwa, comments, or clean VO rewrites</strong> — linked directly to your active script.</p>
+          </div>
+          <div class="header-badges">
+            <button class="btn btn-ghost btn-sm" id="btn-bot-clear">&#128465; Clear Chat</button>
+          </div>
+        </header>
+
+        <div class="panel bot-shell stagger">
+          <div class="bot-context-bar">
+            <label class="toggle-row switch-row" style="margin-bottom:0;">
+              <input type="checkbox" id="bot-use-context" checked />
+              <span class="switch-track"><span class="switch-thumb"></span></span>
+              <span id="bot-context-label">Attach active Manhwa script context (none loaded yet)</span>
+            </label>
+          </div>
+
+          <div class="bot-chips" id="bot-quick-chips">
+            <button type="button" class="chip" data-prompt="Break down the exact manhwa panel visual, framing, zoom/pan motion, and transition to use for every sentence of my script.">&#127916; Panel Breakdown</button>
+            <button type="button" class="chip" data-prompt="Give me a complete SFX, riser, sub-bass drop, and phonk beat-switch cue sheet timed for this manhwa panel edit.">&#128266; SFX &amp; Beat Drops</button>
+            <button type="button" class="chip" data-prompt="Write 5 even colder, sharper zero-dialogue opening hooks (1 sentence each) in Red Spine style for this manhwa.">&#129693; 5 Colder Hooks</button>
+            <button type="button" class="chip" data-prompt="Give me 3 viral thumbnail/cover concepts with bold 2-4 word text overlays and the best color grading vibe for this manhwa.">&#127912; Thumbnail &amp; Grade</button>
+            <button type="button" class="chip" data-prompt="Recommend 5 similar viral manhwa with the same vibe and give a 1-line hook idea for each for my next video.">&#128293; Similar Manhwa</button>
+            <button type="button" class="chip" data-prompt="Write 3 engaging pinned comments and 3 witty reply ideas to boost comments and retention on YouTube Shorts and Instagram Reels.">&#128172; Comments &amp; CTAs</button>
+            <button type="button" class="chip" data-prompt="Rewrite my script into a super clean 24-second (~75 words) Red Spine style voiceover with ZERO dialogue and ZERO novel fluff.">&#128221; Clean Red Spine VO</button>
+          </div>
+
+          <div class="bot-messages" id="bot-messages">
+            <div class="bot-msg assistant">
+              <div class="bot-msg-meta">
+                <span>&#129302; CreatorKit Bot</span>
+              </div>
+              <div class="bot-msg-body">Hey! I'm your local <strong>Manhwa AI Co-Pilot</strong>.<br/><br/>Ask me anything for your videos — <strong>panel ideas, motion/transition cues, SFX timing, thumbnail concepts, hook rewrites, SEO, or similar manhwa</strong>. Generate a script in <em>Manhwa Scripts</em> and hit <strong>Ask AI Bot</strong> to bring it straight in here!</div>
+            </div>
+          </div>
+
+          <div class="bot-input-row">
+            <textarea id="bot-input" rows="2" placeholder="Ask anything about panels, edits, SFX, hooks, thumbnails, or any manhwa... (Enter to send, Shift+Enter for new line)"></textarea>
+            <button id="btn-bot-send" class="btn btn-primary bot-send-btn">Send &#8593;</button>
           </div>
         </div>
       </section>
@@ -953,6 +1030,6 @@
     <span id="toast-text">Copied!</span>
   </div>
 
-  <script src="/static/app.js?v=3.4"></script>
+  <script src="/static/app.js?v=3.8"></script>
 </body>
 </html>
